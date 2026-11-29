@@ -1,5 +1,6 @@
 package br.com.arreda.backend.models;
 
+import br.com.arreda.backend.enums.PapelUsuario;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -28,6 +29,7 @@ public class Usuario {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String senhaHash;
 
@@ -48,6 +50,10 @@ public class Usuario {
 
     @Column(name = "foto_key", length = 255)
     private String fotoKey;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) not null default 'USUARIO'")
+    private PapelUsuario papel = PapelUsuario.USUARIO;
 
     // Relacionamento 1:1 Bidirecional.
     //chave estrangeira (usuario_id) fica na tabela de PerfilMotorista, no atributo 'usuario'.

@@ -36,8 +36,8 @@ public class SecurityFilter extends OncePerRequestFilter {
                 var usuario = repository.findByEmail(email)
                         .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
 
-                // Cria o crachá com uma permissão básica para o Controller não barrar (Erro 403 resolvido)
-                var authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+                // Cria o crachá com uma permissão básica para o Controller não barrar
+                var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPapel().name()));
                 var authentication = new UsernamePasswordAuthenticationToken(usuario, null, authorities);
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
