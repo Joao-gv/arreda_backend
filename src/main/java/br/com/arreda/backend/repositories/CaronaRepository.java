@@ -34,4 +34,10 @@ public interface CaronaRepository extends JpaRepository<Carona, Long> {
             Pageable pageable
     );
     boolean existsByPerfilMotoristaUsuarioIdAndStatusIn(Long usuarioId, Collection<StatusCarona> status);
+
+    long countByStatus(StatusCarona status);
+
+    @Query("SELECT COUNT(c) FROM Carona c WHERE c.dataHoraPartida >= :inicio AND c.dataHoraPartida < :fim")
+    long contarCaronasNoPeriodo(@Param("inicio") LocalDateTime inicio,
+                                @Param("fim") LocalDateTime fim);
 }

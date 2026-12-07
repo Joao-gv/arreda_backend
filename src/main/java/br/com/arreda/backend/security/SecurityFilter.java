@@ -37,7 +37,8 @@ public class SecurityFilter extends OncePerRequestFilter {
                 repository.findByEmail(email)
                         .filter(Usuario::isAtivo)
                         .ifPresent(usuario -> {
-                            var authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+                            // Papel lido do banco a cada requisição (não confia no token)
+                            var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPapel().name()));
                             var authentication = new UsernamePasswordAuthenticationToken(usuario, null, authorities);
                             SecurityContextHolder.getContext().setAuthentication(authentication);
                         });

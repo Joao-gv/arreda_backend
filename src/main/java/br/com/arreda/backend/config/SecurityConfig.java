@@ -25,6 +25,7 @@ public class SecurityConfig {
 
     private final SecurityFilter securityFilter;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
+    private final CustomAccessDeniedHandler customAcessDeniedHandler;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -73,10 +74,12 @@ public class SecurityConfig {
                                 "/error",
                                 "/api/caronas"
                         ).permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
+                        .accessDeniedHandler(customAcessDeniedHandler)
                 )
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 .formLogin(form -> form.disable()) // Desativa essa tela de login da imagem
