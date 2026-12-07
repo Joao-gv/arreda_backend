@@ -102,7 +102,8 @@ public class UsuarioController {
                 usuario.getEmail(),
                 usuario.getTelefone(),
                 ehMotorista,
-                urlFoto(usuario.getId(), usuario.getFotoKey())
+                urlFoto(usuario.getId(), usuario.getFotoKey()),
+                usuario.getPapel().name()
         );
     }
 
