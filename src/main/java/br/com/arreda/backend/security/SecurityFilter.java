@@ -1,5 +1,6 @@
 package br.com.arreda.backend.security;
 
+import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.repositories.UsuarioRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -33,14 +34,14 @@ public class SecurityFilter extends OncePerRequestFilter {
 
             if (!email.isEmpty()) {
 
-                var usuario = repository.findByEmail(email)
-                        .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
-
-                // Cria o crachá com uma permissão básica para o Controller não barrar
-                var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPapel().name()));
-                var authentication = new UsernamePasswordAuthenticationToken(usuario, null, authorities);
-
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                repository.findByEmail(email)
+                        .filter(Usuario::isAtivo)
+                        .ifPresent(usuario -> {
+                            // Papel lido do banco a cada requisição (não confia no token)
+                            var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPapel().name()));
+                            var authentication = new UsernamePasswordAuthenticationToken(usuario, null, authorities);
+                            SecurityContextHolder.getContext().setAuthentication(authentication);
+                        });
             }
         }
 

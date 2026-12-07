@@ -51,6 +51,12 @@ public class Usuario {
     @Column(name = "foto_key", length = 255)
     private String fotoKey;
 
+    @Column(nullable = false,columnDefinition = "boolean not null default true")
+    private boolean ativo = true;
+
+    @Column(name = "anonimizado_em")
+    private LocalDateTime anonimizadoEm;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20, columnDefinition = "varchar(20) not null default 'USUARIO'")
     private PapelUsuario papel = PapelUsuario.USUARIO;

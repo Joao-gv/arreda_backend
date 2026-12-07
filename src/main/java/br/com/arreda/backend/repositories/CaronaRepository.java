@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -32,6 +33,8 @@ public interface CaronaRepository extends JpaRepository<Carona, Long> {
             @Param("agora") LocalDateTime agora,
             Pageable pageable
     );
+    boolean existsByPerfilMotoristaUsuarioIdAndStatusIn(Long usuarioId, Collection<StatusCarona> status);
+
     long countByStatus(StatusCarona status);
 
     @Query("SELECT COUNT(c) FROM Carona c WHERE c.dataHoraPartida >= :inicio AND c.dataHoraPartida < :fim")
