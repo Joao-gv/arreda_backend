@@ -20,6 +20,15 @@ Este documento registra regras de produto e escolhas técnicas que afetam autent
 - A senha nova deve ter de 8 a 72 caracteres, com ao menos uma letra e um número. A aplicação armazena o hash BCrypt, nunca a senha em texto puro.
 - Depois da redefinição, todos os refresh tokens da conta são revogados.
 
+## E-mail institucional no cadastro
+
+- O cadastro (`POST /api/usuarios/register`) aceita apenas e-mails com domínio institucional. A lista de domínios vem da propriedade `arreda.dominios-permitidos` (padrão: `ifmg.edu.br,academico.ifmg.edu.br`) e pode ser alterada sem recompilar.
+- O e-mail do aluno é `RA@academico.ifmg.edu.br` (RA numérico) e o de servidor, `@ifmg.edu.br`. A validação verifica somente o domínio, não o formato do RA.
+- A comparação ignora maiúsculas e minúsculas: `Joao@ACADEMICO.IFMG.EDU.BR` é aceito e gravado em minúsculas.
+- O domínio completo precisa constar da lista; um subdomínio parecido (`fulano@ifmg.edu.br.invasor.com`) é rejeitado.
+- A regra vale somente no cadastro. Login, recuperação de senha e reenvio de confirmação aceitam qualquer e-mail, para não bloquear contas já existentes. Não há fluxo de convites no projeto.
+- A mensagem de erro lista os domínios configurados, por exemplo: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @academico.ifmg.edu.br)".
+
 ## E-mail em desenvolvimento
 
 O envio usa SMTP. Para desenvolvimento, o projeto recomenda uma caixa de teste (por exemplo, Email Sandbox no Mailtrap), para que mensagens não sejam enviadas a destinatários reais.

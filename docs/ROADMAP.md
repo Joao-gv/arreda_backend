@@ -637,7 +637,7 @@ A exclusão deve atender aos direitos do titular sem invalidar registros histór
 
 ## Sprint 8 — Segurança, Moderação e Controle de Acesso
 
-**Status:** Planejada
+**Status:** Em andamento
 
 **Objetivo:** Restringir o uso à comunidade institucional, proteger as funções administrativas e viabilizar a moderação de motoristas.
 
@@ -743,19 +743,19 @@ Um papel administrativo explícito é necessário para restringir operações de
 Restringir o cadastro a domínios institucionais mantém a plataforma alinhada ao público previsto e reforça a confiança entre participantes.
 
 **Passo a passo**
-- [ ] Criar a anotação de validação customizada `@EmailInstitucional` com seu `ConstraintValidator`
-- [ ] Ler a lista de domínios permitidos de uma propriedade de configuração (`arreda.dominios-permitidos=ifmg.edu.br,aluno.ifmg.edu.br`) — **não** deixe fixo no código, a coordenação pode pedir mais domínios
-- [ ] Comparar sempre em minúsculas e validar o formato do e-mail antes do domínio
-- [ ] Aplicar a anotação no DTO de cadastro
-- [ ] Mensagem de erro clara: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @aluno.ifmg.edu.br)"
-- [ ] Aplicar a mesma regra em qualquer outro ponto que aceite e-mail (convites, se existirem)
-- [ ] Testes: domínio válido, domínio inválido, maiúsculas/minúsculas, subdomínio parecido (`ifmg.edu.br.fake.com` deve ser **rejeitado**)
+- [x] Criar a anotação de validação customizada `@EmailInstitucional` com seu `ConstraintValidator`
+- [x] Ler a lista de domínios permitidos de uma propriedade de configuração (`arreda.dominios-permitidos=ifmg.edu.br,academico.ifmg.edu.br`) — **não** deixe fixo no código, a coordenação pode pedir mais domínios
+- [x] Comparar sempre em minúsculas e validar o formato do e-mail antes do domínio
+- [x] Aplicar a anotação no DTO de cadastro
+- [x] Mensagem de erro clara: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @academico.ifmg.edu.br)"
+- [x] Aplicar a mesma regra em qualquer outro ponto que aceite e-mail (convites, se existirem) — não existem; login e recuperação ficam livres para contas já existentes (ver `decisoes-de-projeto.md`)
+- [x] Testes: domínio válido, domínio inválido, maiúsculas/minúsculas, subdomínio parecido (`ifmg.edu.br.fake.com` deve ser **rejeitado**)
 
 **Critérios de aceite**
-- [ ] `joao@gmail.com` é rejeitado com 400 e mensagem amigável
-- [ ] `Joao@ALUNO.IFMG.EDU.BR` é aceito
-- [ ] `fulano@ifmg.edu.br.invasor.com` é rejeitado
-- [ ] Trocar a lista de domínios no `application.properties` muda o comportamento sem recompilar
+- [x] `joao@gmail.com` é rejeitado com 400 e mensagem amigável
+- [x] `1234567@ACADEMICO.IFMG.EDU.BR` é aceito (domínio real do aluno: `academico.ifmg.edu.br`)
+- [x] `fulano@ifmg.edu.br.invasor.com` é rejeitado
+- [x] Trocar a lista de domínios no `application.properties` muda o comportamento sem recompilar
 
 **Referências**
 - [Bean Validation — criando validações customizadas (Baeldung)](https://www.baeldung.com/spring-mvc-custom-validator)
