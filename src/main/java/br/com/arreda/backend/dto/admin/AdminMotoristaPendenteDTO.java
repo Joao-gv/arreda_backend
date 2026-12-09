@@ -1,5 +1,7 @@
 package br.com.arreda.backend.dto.admin;
 
+import br.com.arreda.backend.enums.StatusCnh;
+
 import java.time.LocalDate;
 
 public record AdminMotoristaPendenteDTO(
@@ -9,5 +11,5 @@ public record AdminMotoristaPendenteDTO(
         String email,
         String cnh,
         LocalDate validadeCnh,
-        String statusValidacao
+        StatusCnh statusCnh
 ) {}

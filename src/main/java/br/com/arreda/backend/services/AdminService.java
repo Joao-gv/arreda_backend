@@ -1,12 +1,19 @@
 package br.com.arreda.backend.services;
 
 
+import br.com.arreda.backend.dto.MotoristaCnhStatusDTO;
 import br.com.arreda.backend.dto.PaginaDTO;
 import br.com.arreda.backend.dto.admin.AdminMetricasDTO;
 import br.com.arreda.backend.dto.admin.AdminMotoristaPendenteDTO;
 import br.com.arreda.backend.dto.admin.AdminUsuarioDTO;
+import br.com.arreda.backend.dto.admin.AprovarCnhDTO;
+import br.com.arreda.backend.dto.admin.ArquivoCnhDTO;
+import br.com.arreda.backend.dto.admin.RejeitarCnhDTO;
 import br.com.arreda.backend.enums.PapelUsuario;
 import br.com.arreda.backend.enums.StatusCarona;
+import br.com.arreda.backend.enums.StatusCnh;
+import br.com.arreda.backend.exception.RecursoNaoEncontradoException;
+import br.com.arreda.backend.exception.RegraDeNegocioException;
 import br.com.arreda.backend.models.PerfilMotorista;
 import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.repositories.CaronaRepository;
@@ -19,27 +26,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AdminService {
     /*
-     * ATENÇÃO, S8-07 (máquina de estados da CNH):
-     * - As consultas do painel contam motoristas pelo campo `statusValidacao`
-     *   do PerfilMotorista usando os valores PENDENTE, APROVADO e REJEITADO.
-     * - Use exatamente esses nomes ao gravar o status na S8-07.
-     * - Se o campo trocar de String para enum, atualize estas constantes
-     *   e os métodos `findByStatusValidacao` e `countByStatusValidacao`
-     *   do PerfilMotoristaRepository para receber o enum.
+     * S8-07 (máquina de estados da CNH): o painel lê o enum `StatusCnh`
+     * gravado no PerfilMotorista.
+     * S8-08 (moderação): aprovar/rejeitar a CNH com auditoria e e-mail.
      */
-    public static final String STATUS_CNH_PENDENTE = "PENDENTE";
-    public static final String STATUS_CNH_APROVADO = "APROVADO";
-    public static final String STATUS_CNH_REJEITADO = "REJEITADO";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilMotoristaRepository perfilMotoristaRepository;
     private final CaronaRepository caronaRepository;
+    private final EmailService emailService;
+    private final ArmazenamentoCnh armazenamentoCnh;
 
     public PaginaDTO<AdminUsuarioDTO> listarUsuarios(String busca, PapelUsuario papel, Pageable pageable) {
         String termo = (busca == null ? "" : busca.trim());
@@ -49,7 +53,7 @@ public class AdminService {
     }
 
     public PaginaDTO<AdminMotoristaPendenteDTO> listarMotoristasPendentes(Pageable pageable) {
-        var pagina = perfilMotoristaRepository.findByStatusValidacao(STATUS_CNH_PENDENTE, pageable)
+        var pagina = perfilMotoristaRepository.findByStatusCnh(StatusCnh.PENDENTE, pageable)
                 .map(this::paraMotoristaDTO);
         return PaginaDTO.de(pagina);
     }
@@ -61,10 +65,95 @@ public class AdminService {
 
         return new AdminMetricasDTO(
                 usuarioRepository.count(),
-                perfilMotoristaRepository.countByStatusValidacao(STATUS_CNH_APROVADO),
+                perfilMotoristaRepository.countByStatusCnh(StatusCnh.APROVADA),
                 caronaRepository.contarCaronasNoPeriodo(inicioDoMes, inicioDoProximoMes),
                 caronaRepository.countByStatus(StatusCarona.CONCLUIDA)
         );
+    }
+
+    /** Moderação S8-08: aprovar a CNH com a validade conferida pela coordenação. */
+    @Transactional
+    public MotoristaCnhStatusDTO aprovarCnh(Long perfilMotoristaId, AprovarCnhDTO dto, Usuario admin) {
+        PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
+        if (perfil.getArquivoCnh() == null) {
+            throw new RegraDeNegocioException("O motorista ainda não enviou o arquivo da CNH.");
+        }
+
+        perfil.setStatusCnh(StatusCnh.APROVADA);
+        perfil.setValidadeCnh(dto.validadeCnh());
+        perfil.setMotivoRejeicao(null);
+        perfil.setAvaliadoPor(admin);
+        perfil.setAvaliadoEm(LocalDateTime.now());
+        PerfilMotorista salvo = perfilMotoristaRepository.save(perfil);
+
+        notificarMotorista(salvo, "Sua CNH foi aprovada | Arreda",
+                "/templates/email-cnh-aprovada.html",
+                Map.of("nome", nomeMotorista(salvo),
+                        "validadeCnh", salvo.getValidadeCnh().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        return paraStatusDTO(salvo);
+    }
+
+    /** Moderação S8-08: rejeitar a CNH com motivo obrigatório. */
+    @Transactional
+    public MotoristaCnhStatusDTO rejeitarCnh(Long perfilMotoristaId, RejeitarCnhDTO dto, Usuario admin) {
+        PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
+
+        perfil.setStatusCnh(StatusCnh.REJEITADA);
+        perfil.setMotivoRejeicao(dto.motivo().trim());
+        perfil.setAvaliadoPor(admin);
+        perfil.setAvaliadoEm(LocalDateTime.now());
+        PerfilMotorista salvo = perfilMotoristaRepository.save(perfil);
+
+        notificarMotorista(salvo, "Sua CNH foi rejeitada | Arreda",
+                "/templates/email-cnh-rejeitada.html",
+                Map.of("nome", nomeMotorista(salvo), "motivo", salvo.getMotivoRejeicao()));
+        return paraStatusDTO(salvo);
+    }
+
+    /** Moderação S8-08: arquivo da CNH, acessível somente pela coordenação. */
+    @Transactional(readOnly = true)
+    public ArquivoCnhDTO buscarArquivoCnh(Long perfilMotoristaId) {
+        PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
+        if (perfil.getArquivoCnh() == null) {
+            throw new RecursoNaoEncontradoException("Este motorista ainda não enviou o arquivo da CNH.");
+        }
+
+        try {
+            byte[] conteudo = armazenamentoCnh.ler(perfil.getArquivoCnh());
+            if (conteudo == null) {
+                throw new RecursoNaoEncontradoException("Arquivo da CNH não encontrado.");
+            }
+            return new ArquivoCnhDTO(conteudo, contentTypeDaChave(perfil.getArquivoCnh()));
+        } catch (RecursoNaoEncontradoException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Não foi possível ler o arquivo da CNH.", e);
+        }
+    }
+
+    private PerfilMotorista buscarPerfil(Long perfilMotoristaId) {
+        return perfilMotoristaRepository.findById(perfilMotoristaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Perfil de motorista não encontrado."));
+    }
+
+    private void notificarMotorista(PerfilMotorista perfil, String assunto, String template, Map<String, String> variaveis) {
+        Usuario motorista = perfil.getUsuario();
+        if (motorista == null || !motorista.isAtivo()) {
+            return; // conta excluída/anonimizada não recebe e-mail
+        }
+        try {
+            emailService.enviar(motorista.getEmail(), assunto, TemplateEmail.renderizar(template, variaveis));
+        } catch (RuntimeException e) {
+            // falha de e-mail não desfaz a moderação
+        }
+    }
+
+    private String nomeMotorista(PerfilMotorista perfil) {
+        return perfil.getUsuario() != null ? perfil.getUsuario().getNome() : "";
+    }
+
+    private String contentTypeDaChave(String chave) {
+        return chave.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
     }
 
     private AdminUsuarioDTO paraUsuarioDTO(Usuario usuario) {
@@ -89,7 +178,16 @@ public class AdminService {
                 usuario.getEmail(),
                 perfil.getCnh(),
                 perfil.getValidadeCnh(),
-                perfil.getStatusValidacao()
+                perfil.getStatusCnh()
+        );
+    }
+
+    private MotoristaCnhStatusDTO paraStatusDTO(PerfilMotorista perfil) {
+        return new MotoristaCnhStatusDTO(
+                perfil.getStatusCnh(),
+                perfil.getMotivoRejeicao(),
+                perfil.getValidadeCnh(),
+                perfil.getAvaliadoEm()
         );
     }
 }

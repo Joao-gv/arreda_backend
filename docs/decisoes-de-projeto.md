@@ -20,6 +20,15 @@ Este documento registra regras de produto e escolhas técnicas que afetam autent
 - A senha nova deve ter de 8 a 72 caracteres, com ao menos uma letra e um número. A aplicação armazena o hash BCrypt, nunca a senha em texto puro.
 - Depois da redefinição, todos os refresh tokens da conta são revogados.
 
+## CNH do motorista e moderação
+
+- O perfil de motorista nasce com `statusCnh = PENDENTE` e não publica caronas até a coordenação aprovar (`POST /api/caronas/publicar` responde 400 explicando). Perfis criados antes da S8-07, sem status gravado, também ficam bloqueados até a análise.
+- O motorista envia a CNH em `POST /api/motoristas/me/cnh` (multipart `arquivo`, JPEG ou PNG de até 2 MB, conteúdo real verificado pelos mesmos critérios da foto de perfil). O arquivo **não é redimensionado** para permanecer legível na análise.
+- Cada envio devolve o status para `PENDENTE`, limpa motivo/auditoria anteriores e substitui o arquivo antigo (removido do disco após o commit).
+- O arquivo da CNH fica em `arreda.storage.cnh-dir` (padrão `./uploads-cnh`), fora da pasta pública das fotos. **Não existe rota pública**: o documento só sai por `GET /api/admin/cnh/{id}/arquivo`, exclusivo de administradores.
+- A moderação fica em `/api/admin/cnh/{perfilMotoristaId}/aprovar` (com a data de validade conferida; vencida é recusada) e `.../rejeitar` (motivo obrigatório). Aprovação limpa o motivo; ambos registram `avaliadoPor` e `avaliadoEm` e disparam e-mail ao motorista (aprovação ou rejeição com o motivo). Contas excluídas/anonimizadas não recebem e-mail.
+- O status e o motivo da rejeição ficam visíveis ao motorista em `GET /api/motoristas/me/cnh`.
+
 ## E-mail em desenvolvimento
 
 O envio usa SMTP. Para desenvolvimento, o projeto recomenda uma caixa de teste (por exemplo, Email Sandbox no Mailtrap), para que mensagens não sejam enviadas a destinatários reais.
