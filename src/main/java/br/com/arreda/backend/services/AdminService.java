@@ -7,6 +7,7 @@ import br.com.arreda.backend.dto.admin.AdminMotoristaPendenteDTO;
 import br.com.arreda.backend.dto.admin.AdminUsuarioDTO;
 import br.com.arreda.backend.enums.PapelUsuario;
 import br.com.arreda.backend.enums.StatusCarona;
+import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.models.PerfilMotorista;
 import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.repositories.CaronaRepository;
@@ -25,17 +26,9 @@ import java.time.YearMonth;
 @Transactional(readOnly = true)
 public class AdminService {
     /*
-     * ATENÇÃO, S8-07 (máquina de estados da CNH):
-     * - As consultas do painel contam motoristas pelo campo `statusValidacao`
-     *   do PerfilMotorista usando os valores PENDENTE, APROVADO e REJEITADO.
-     * - Use exatamente esses nomes ao gravar o status na S8-07.
-     * - Se o campo trocar de String para enum, atualize estas constantes
-     *   e os métodos `findByStatusValidacao` e `countByStatusValidacao`
-     *   do PerfilMotoristaRepository para receber o enum.
+     * S8-07 (máquina de estados da CNH): o painel lê o enum `StatusCnh`
+     * gravado no PerfilMotorista. A moderação (aprovar/rejeitar) é a S8-08.
      */
-    public static final String STATUS_CNH_PENDENTE = "PENDENTE";
-    public static final String STATUS_CNH_APROVADO = "APROVADO";
-    public static final String STATUS_CNH_REJEITADO = "REJEITADO";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilMotoristaRepository perfilMotoristaRepository;
@@ -49,7 +42,7 @@ public class AdminService {
     }
 
     public PaginaDTO<AdminMotoristaPendenteDTO> listarMotoristasPendentes(Pageable pageable) {
-        var pagina = perfilMotoristaRepository.findByStatusValidacao(STATUS_CNH_PENDENTE, pageable)
+        var pagina = perfilMotoristaRepository.findByStatusCnh(StatusCnh.PENDENTE, pageable)
                 .map(this::paraMotoristaDTO);
         return PaginaDTO.de(pagina);
     }
@@ -61,7 +54,7 @@ public class AdminService {
 
         return new AdminMetricasDTO(
                 usuarioRepository.count(),
-                perfilMotoristaRepository.countByStatusValidacao(STATUS_CNH_APROVADO),
+                perfilMotoristaRepository.countByStatusCnh(StatusCnh.APROVADA),
                 caronaRepository.contarCaronasNoPeriodo(inicioDoMes, inicioDoProximoMes),
                 caronaRepository.countByStatus(StatusCarona.CONCLUIDA)
         );
@@ -89,7 +82,7 @@ public class AdminService {
                 usuario.getEmail(),
                 perfil.getCnh(),
                 perfil.getValidadeCnh(),
-                perfil.getStatusValidacao()
+                perfil.getStatusCnh()
         );
     }
 }
