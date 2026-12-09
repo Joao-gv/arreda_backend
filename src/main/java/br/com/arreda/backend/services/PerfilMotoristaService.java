@@ -1,6 +1,7 @@
 package br.com.arreda.backend.services;
 
 import br.com.arreda.backend.dto.PerfilMotoristaCreateDTO;
+import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.exception.RecursoNaoEncontradoException;
 import br.com.arreda.backend.exception.RegraDeNegocioException;
 import br.com.arreda.backend.models.PerfilMotorista;
@@ -30,6 +31,7 @@ public class PerfilMotoristaService {
         perfil.setCnh(dto.cnh());
         perfil.setValidadeCnh(dto.validadeCnh());
         perfil.setUsuario(usuario);
+        perfil.setStatusCnh(StatusCnh.PENDENTE);
     //  Salva no banco
         return perfilRepository.save(perfil);
 
