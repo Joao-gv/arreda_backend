@@ -54,7 +54,8 @@ class ConfirmacaoEmailEndpointTest {
     private EmailService emailService;
 
     private String novoEmail() {
-        return "confirmacao-" + UUID.randomUUID() + "@test.local";
+        // domínio institucional exigido pela regra de cadastro (S8-05)
+        return "confirmacao-" + UUID.randomUUID() + "@academico.ifmg.edu.br";
     }
 
     private MvcResult chamar(String rota, String json) throws Exception {
