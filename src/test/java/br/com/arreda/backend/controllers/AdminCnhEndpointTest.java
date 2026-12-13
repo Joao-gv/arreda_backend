@@ -138,21 +138,20 @@ class AdminCnhEndpointTest {
         String token = logar(email);
 
         String cnh = "cnh-" + UUID.randomUUID();
-        mockMvc.perform(post("/api/motorista/perfil")
+        MockMultipartFile arquivoFrente = new MockMultipartFile("arquivoFrente", "frente.jpg",
+                "image/jpeg", JPEG_1X1);
+        MockMultipartFile arquivoVerso = new MockMultipartFile("arquivoVerso", "verso.jpg",
+                "image/jpeg", JPEG_1X1);
+        mockMvc.perform(multipart("/api/motorista/perfil")
                         .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"cnh\":\"" + cnh + "\",\"validadeCnh\":\"2031-12-31\"}"))
-                .andExpect(status().isCreated());
+                        .param("cnh", cnh)
+                        .param("validadeCnh", "2031-12-31")
+                        .file(arquivoFrente)
+                        .file(arquivoVerso))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
 
         perfilMotoristaId = perfis.findByUsuarioId(motorista.getId()).orElseThrow().getId();
-
-        MockMultipartFile arquivo = new MockMultipartFile("arquivo", "cnh.jpg",
-                "image/jpeg", JPEG_1X1);
-        mockMvc.perform(multipart("/api/motoristas/me/cnh")
-                        .file(arquivo)
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
 
         tokenMotorista = token;
     }
@@ -264,6 +263,9 @@ class AdminCnhEndpointTest {
         mockMvc.perform(get("/api/admin/cnh/" + perfilMotoristaId + "/arquivo")
                         .header("Authorization", "Bearer " + tokenAdmin))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/cnh/" + perfilMotoristaId + "/arquivo/verso")
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isOk());
 
         // perfil sem arquivo
         PerfilMotorista perfil = perfis.findById(perfilMotoristaId).orElseThrow();
@@ -275,7 +277,7 @@ class AdminCnhEndpointTest {
     }
 
     @Test
-    @DisplayName("Aprovar motorista sem documento enviado retorna 400")
+    @DisplayName("Aprovar perfil sem os dois documentos retorna 400")
     void aprovarSemArquivoRecebe400() throws Exception {
         String email = "motorista-sem-arquivo-" + UUID.randomUUID() + "@academico.ifmg.edu.br";
         mockMvc.perform(post("/api/usuarios/register")
@@ -287,14 +289,12 @@ class AdminCnhEndpointTest {
         confirmarEmail(motoristaSemArquivo);
         String token = logar(email);
 
-        mockMvc.perform(post("/api/motorista/perfil")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"cnh\":\"cnh-" + UUID.randomUUID() + "\",\"validadeCnh\":\"2031-12-31\"}"))
-                .andExpect(status().isCreated());
-
-        Long perfilId = perfis.findByUsuarioId(usuarios.findByEmail(email).orElseThrow().getId())
-                .orElseThrow().getId();
+        PerfilMotorista perfilIncompleto = new PerfilMotorista();
+        perfilIncompleto.setCnh("cnh-" + UUID.randomUUID());
+        perfilIncompleto.setValidadeCnh(LocalDate.of(2031, 12, 31));
+        perfilIncompleto.setUsuario(motoristaSemArquivo);
+        perfilIncompleto.setStatusCnh(StatusCnh.PENDENTE);
+        Long perfilId = perfis.save(perfilIncompleto).getId();
 
         mockMvc.perform(post("/api/admin/cnh/" + perfilId + "/aprovar")
                         .header("Authorization", "Bearer " + tokenAdmin)

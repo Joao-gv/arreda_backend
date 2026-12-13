@@ -30,8 +30,9 @@ public class MotoristaCnhController {
     @PostMapping(value = "/me/cnh", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<MotoristaCnhStatusDTO> enviarCnh(
             @AuthenticationPrincipal Usuario usuarioLogado,
-            @RequestPart("arquivo") MultipartFile arquivo) {
-        return ResponseEntity.ok(cnhService.enviarCnh(usuarioLogado, arquivo));
+            @RequestPart("arquivoFrente") MultipartFile frente,
+            @RequestPart("arquivoVerso") MultipartFile verso) {
+        return ResponseEntity.ok(cnhService.enviarCnh(usuarioLogado, frente, verso));
     }
 
     @Operation(summary = "Status da CNH do motorista logado",

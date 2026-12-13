@@ -80,7 +80,13 @@ public class AdminController {
 
     @GetMapping("/cnh/{perfilMotoristaId}/arquivo")
     public ResponseEntity<byte[]> baixarArquivoCnh(@PathVariable Long perfilMotoristaId) {
-        var arquivo = adminService.buscarArquivoCnh(perfilMotoristaId);
+        return baixarArquivoCnh(perfilMotoristaId, "frente");
+    }
+
+    @GetMapping("/cnh/{perfilMotoristaId}/arquivo/{lado}")
+    public ResponseEntity<byte[]> baixarArquivoCnh(@PathVariable Long perfilMotoristaId,
+                                                   @PathVariable String lado) {
+        var arquivo = adminService.buscarArquivoCnh(perfilMotoristaId, lado);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(arquivo.contentType()))
                 .body(arquivo.conteudo());

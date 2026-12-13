@@ -53,7 +53,8 @@ public class AdminService {
     }
 
     public PaginaDTO<AdminMotoristaPendenteDTO> listarMotoristasPendentes(Pageable pageable) {
-        var pagina = perfilMotoristaRepository.findByStatusCnh(StatusCnh.PENDENTE, pageable)
+        var pagina = perfilMotoristaRepository.findByStatusCnhAndArquivoCnhIsNotNullAndArquivoCnhVersoIsNotNull(
+                        StatusCnh.PENDENTE, pageable)
                 .map(this::paraMotoristaDTO);
         return PaginaDTO.de(pagina);
     }
@@ -75,8 +76,8 @@ public class AdminService {
     @Transactional
     public MotoristaCnhStatusDTO aprovarCnh(Long perfilMotoristaId, AprovarCnhDTO dto, Usuario admin) {
         PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
-        if (perfil.getArquivoCnh() == null) {
-            throw new RegraDeNegocioException("O motorista ainda não enviou o arquivo da CNH.");
+        if (!temCnhCompleta(perfil)) {
+            throw new RegraDeNegocioException("O motorista ainda não enviou as duas imagens da CNH.");
         }
 
         perfil.setStatusCnh(StatusCnh.APROVADA);
@@ -97,6 +98,9 @@ public class AdminService {
     @Transactional
     public MotoristaCnhStatusDTO rejeitarCnh(Long perfilMotoristaId, RejeitarCnhDTO dto, Usuario admin) {
         PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
+        if (!temCnhCompleta(perfil)) {
+            throw new RegraDeNegocioException("O motorista ainda não enviou as duas imagens da CNH.");
+        }
 
         perfil.setStatusCnh(StatusCnh.REJEITADA);
         perfil.setMotivoRejeicao(dto.motivo().trim());
@@ -113,17 +117,27 @@ public class AdminService {
     /** Moderação S8-08: arquivo da CNH, acessível somente pela coordenação. */
     @Transactional(readOnly = true)
     public ArquivoCnhDTO buscarArquivoCnh(Long perfilMotoristaId) {
+        return buscarArquivoCnh(perfilMotoristaId, "frente");
+    }
+
+    @Transactional(readOnly = true)
+    public ArquivoCnhDTO buscarArquivoCnh(Long perfilMotoristaId, String lado) {
         PerfilMotorista perfil = buscarPerfil(perfilMotoristaId);
-        if (perfil.getArquivoCnh() == null) {
-            throw new RecursoNaoEncontradoException("Este motorista ainda não enviou o arquivo da CNH.");
+        String chave = switch (lado.toLowerCase(java.util.Locale.ROOT)) {
+            case "frente" -> perfil.getArquivoCnh();
+            case "verso" -> perfil.getArquivoCnhVerso();
+            default -> throw new RegraDeNegocioException("Informe o lado frente ou verso da CNH.");
+        };
+        if (chave == null) {
+            throw new RecursoNaoEncontradoException("Este motorista ainda não enviou as duas imagens da CNH.");
         }
 
         try {
-            byte[] conteudo = armazenamentoCnh.ler(perfil.getArquivoCnh());
+            byte[] conteudo = armazenamentoCnh.ler(chave);
             if (conteudo == null) {
                 throw new RecursoNaoEncontradoException("Arquivo da CNH não encontrado.");
             }
-            return new ArquivoCnhDTO(conteudo, contentTypeDaChave(perfil.getArquivoCnh()));
+            return new ArquivoCnhDTO(conteudo, contentTypeDaChave(chave));
         } catch (RecursoNaoEncontradoException e) {
             throw e;
         } catch (Exception e) {
@@ -134,6 +148,10 @@ public class AdminService {
     private PerfilMotorista buscarPerfil(Long perfilMotoristaId) {
         return perfilMotoristaRepository.findById(perfilMotoristaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Perfil de motorista não encontrado."));
+    }
+
+    private boolean temCnhCompleta(PerfilMotorista perfil) {
+        return perfil.getArquivoCnh() != null && perfil.getArquivoCnhVerso() != null;
     }
 
     private void notificarMotorista(PerfilMotorista perfil, String assunto, String template, Map<String, String> variaveis) {
@@ -183,11 +201,12 @@ public class AdminService {
     }
 
     private MotoristaCnhStatusDTO paraStatusDTO(PerfilMotorista perfil) {
+        boolean enviada = temCnhCompleta(perfil);
         return new MotoristaCnhStatusDTO(
-                perfil.getStatusCnh(),
-                perfil.getMotivoRejeicao(),
+                enviada ? perfil.getStatusCnh() : StatusCnh.NAO_ENVIADA,
+                enviada ? perfil.getMotivoRejeicao() : null,
                 perfil.getValidadeCnh(),
-                perfil.getAvaliadoEm()
+                enviada ? perfil.getAvaliadoEm() : null
         );
     }
 }

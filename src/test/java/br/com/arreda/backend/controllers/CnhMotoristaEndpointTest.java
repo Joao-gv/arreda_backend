@@ -94,11 +94,14 @@ class CnhMotoristaEndpointTest {
     }
 
     private void criarPerfil(String token, String cnh) throws Exception {
-        mockMvc.perform(post("/api/motorista/perfil")
+        mockMvc.perform(multipart("/api/motorista/perfil")
                         .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"cnh\":\"" + cnh + "\",\"validadeCnh\":\"2031-12-31\"}"))
-                .andExpect(status().isCreated());
+                        .param("cnh", cnh)
+                        .param("validadeCnh", "2031-12-31")
+                        .file(arquivoCnhFrente())
+                        .file(arquivoCnhVerso()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
     }
 
 
@@ -116,8 +119,12 @@ class CnhMotoristaEndpointTest {
                 + letras.charAt(Math.abs(semente / 53) % 26)
                 + String.format("%02d", Math.abs(semente / 97) % 100);
     }
-    private MockMultipartFile arquivoCnh() {
-        return new MockMultipartFile("arquivo", "cnh.jpg", "image/jpeg", JPEG_1X1);
+    private MockMultipartFile arquivoCnhFrente() {
+        return new MockMultipartFile("arquivoFrente", "frente.jpg", "image/jpeg", JPEG_1X1);
+    }
+
+    private MockMultipartFile arquivoCnhVerso() {
+        return new MockMultipartFile("arquivoVerso", "verso.jpg", "image/jpeg", JPEG_1X1);
     }
 
     @Test
@@ -126,19 +133,14 @@ class CnhMotoristaEndpointTest {
         Sessao sessao = cadastrarELogar("MotoristaCnh");
         criarPerfil(sessao.token(), cnhUnica());
 
-        mockMvc.perform(multipart("/api/motoristas/me/cnh")
-                        .file(arquivoCnh())
-                        .header("Authorization", "Bearer " + sessao.token()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
-
         mockMvc.perform(get("/api/motoristas/me/cnh")
                         .header("Authorization", "Bearer " + sessao.token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
 
         PerfilMotorista perfil = perfis.findByUsuarioId(sessao.usuario().getId()).orElseThrow();
-        assertNotNull(perfil.getArquivoCnh(), "o arquivo da CNH deve ter chave registrada");
+        assertNotNull(perfil.getArquivoCnh(), "a frente da CNH deve ter chave registrada");
+        assertNotNull(perfil.getArquivoCnhVerso(), "o verso da CNH deve ter chave registrada");
     }
 
     @Test
@@ -154,7 +156,8 @@ class CnhMotoristaEndpointTest {
                 .andExpect(status().isCreated());
 
         mockMvc.perform(multipart("/api/motoristas/me/cnh")
-                        .file(arquivoCnh())
+                        .file(arquivoCnhFrente())
+                        .file(arquivoCnhVerso())
                         .header("Authorization", "Bearer " + sessao.token()))
                 .andExpect(status().isOk());
 
@@ -178,7 +181,8 @@ class CnhMotoristaEndpointTest {
         Sessao sessao = cadastrarELogar("ReenvioCnh");
         criarPerfil(sessao.token(), cnhUnica());
         mockMvc.perform(multipart("/api/motoristas/me/cnh")
-                        .file(arquivoCnh())
+                        .file(arquivoCnhFrente())
+                        .file(arquivoCnhVerso())
                         .header("Authorization", "Bearer " + sessao.token()))
                 .andExpect(status().isOk());
 
@@ -190,7 +194,8 @@ class CnhMotoristaEndpointTest {
         perfis.save(perfil);
 
         mockMvc.perform(multipart("/api/motoristas/me/cnh")
-                        .file(arquivoCnh())
+                        .file(arquivoCnhFrente())
+                        .file(arquivoCnhVerso())
                         .header("Authorization", "Bearer " + sessao.token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCnh").value("PENDENTE"));
@@ -213,5 +218,20 @@ class CnhMotoristaEndpointTest {
         mockMvc.perform(get("/api/motoristas/me/cnh")
                         .header("Authorization", "Bearer " + sessao.token()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Cadastro de motorista sem os dois lados da CNH não cria perfil")
+    void deveExigirAsDuasImagensNoCadastro() throws Exception {
+        Sessao sessao = cadastrarELogar("CadastroSemCnhCompleta");
+        mockMvc.perform(multipart("/api/motorista/perfil")
+                        .header("Authorization", "Bearer " + sessao.token())
+                        .param("cnh", cnhUnica())
+                        .param("validadeCnh", "2031-12-31")
+                        .file(arquivoCnhFrente()))
+                .andExpect(status().isBadRequest());
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                perfis.findByUsuarioId(sessao.usuario().getId()).isEmpty());
     }
 }

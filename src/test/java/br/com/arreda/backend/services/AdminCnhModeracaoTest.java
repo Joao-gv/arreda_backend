@@ -85,6 +85,7 @@ class AdminCnhModeracaoTest {
         perfil.setUsuario(motorista);
         perfil.setStatusCnh(StatusCnh.PENDENTE);
         perfil.setArquivoCnh("cnh/documento.jpg");
+        perfil.setArquivoCnhVerso("cnh/documento-verso.jpg");
 
         lenient().when(perfilMotoristaRepository.findById(10L)).thenReturn(Optional.of(perfil));
         lenient().when(perfilMotoristaRepository.save(perfil)).thenAnswer(invocacao -> invocacao.getArgument(0));
@@ -114,6 +115,7 @@ class AdminCnhModeracaoTest {
     @DisplayName("Aprovar sem documento enviado é recusado")
     void deveRecusarAprovacaoSemArquivo() {
         perfil.setArquivoCnh(null);
+        perfil.setArquivoCnhVerso(null);
 
         assertThrows(RegraDeNegocioException.class,
                 () -> adminService.aprovarCnh(10L, aprovacaoValida(), admin));
@@ -181,6 +183,7 @@ class AdminCnhModeracaoTest {
     @DisplayName("Arquivo inexistente recebe 404")
     void deveRecusarArquivoInexistente() {
         perfil.setArquivoCnh(null);
+        perfil.setArquivoCnhVerso(null);
 
         assertThrows(RecursoNaoEncontradoException.class,
                 () -> adminService.buscarArquivoCnh(10L));

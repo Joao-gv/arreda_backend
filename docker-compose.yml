@@ -28,6 +28,7 @@ services:
       SPRING_DATASOURCE_USERNAME: arreda_user
       SPRING_DATASOURCE_PASSWORD: ifmg_arreda_app
       ARREDA_UPLOAD_DIR: /app/uploads
+      ARREDA_CNH_DIR: /app/uploads-cnh
       MAIL_HOST: ${MAIL_HOST:-localhost}
       MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -41,6 +42,8 @@ services:
       - "8080:8080"
     volumes:
       - arreda_uploads:/app/uploads
+      - arreda_cnh:/app/uploads-cnh
 
 volumes:
   arreda_uploads:
+  arreda_cnh:

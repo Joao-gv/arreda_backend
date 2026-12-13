@@ -6,9 +6,13 @@ RUN mvn -B -Dmaven.test.skip=true package
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S arreda && adduser -S arreda -G arreda \
-    && mkdir -p /app/uploads && chown -R arreda:arreda /app
+RUN apk add --no-cache su-exec \
+    && addgroup -S arreda && adduser -S arreda -G arreda \
+    && mkdir -p /app/uploads /app/uploads-cnh \
+    && chown -R arreda:arreda /app
 COPY --from=build /workspace/target/backend-0.0.1-SNAPSHOT.jar /app/app.jar
-USER arreda
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["java", "-jar", "/app/app.jar"]

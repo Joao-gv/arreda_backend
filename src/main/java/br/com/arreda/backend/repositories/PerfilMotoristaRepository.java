@@ -14,5 +14,7 @@ public interface PerfilMotoristaRepository extends JpaRepository<PerfilMotorista
     // Herda todas as operações de CRUD básicas (save, findById, delete, etc.)
     Optional<PerfilMotorista> findByUsuarioId(long usuarioId);
     Page<PerfilMotorista> findByStatusCnh(StatusCnh statusCnh, Pageable pageable);
+    Page<PerfilMotorista> findByStatusCnhAndArquivoCnhIsNotNullAndArquivoCnhVersoIsNotNull(
+            StatusCnh statusCnh, Pageable pageable);
     long countByStatusCnh(StatusCnh statusCnh);
 }

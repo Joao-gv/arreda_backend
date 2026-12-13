@@ -790,10 +790,10 @@ Restringir o cadastro a domínios institucionais mantém a plataforma alinhada a
 A análise da CNH permite verificar os dados do motorista antes da publicação de caronas e exige armazenamento protegido por se tratar de documento sensível.
 
 **Passo a passo**
-- [x] Adicionar em `PerfilMotorista`: `statusCnh` (enum `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, `arquivoCnh`, `validadeCnh`, `avaliadoPor`, `avaliadoEm` + migração (`ddl-auto=update`, decisão vigente — sem Flyway)
-- [x] `POST /api/motoristas/me/cnh` com upload do documento (reaproveitar as validações de arquivo da `S7-09`)
+- [x] Adicionar em `PerfilMotorista`: `statusCnh` (enum `NAO_ENVIADA`, `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, chaves dos dois lados do arquivo, `validadeCnh`, `avaliadoPor`, `avaliadoEm` (`ddl-auto=update`, decisão vigente — sem Flyway)
+- [x] `POST /api/motorista/perfil` cadastra os dados e envia frente e verso em uma única requisição multipart; `POST /api/motoristas/me/cnh` reenvia os dois lados
 - [x] Guardar o arquivo em diretório **não público** — a CNH é dado sensível e não pode ser acessível por URL adivinhável
-- [x] Ao enviar (ou reenviar após rejeição), o status volta para `PENDENTE`
+- [x] O estado da API só passa para `PENDENTE` após salvar os dois arquivos; perfis legados sem ambos aparecem como `NAO_ENVIADA`
 - [x] Regra de negócio: **só motorista com `statusCnh = APROVADA` pode publicar carona** — aplicar no serviço de criação de carona
 - [x] `GET /api/motoristas/me/cnh` devolvendo o status e o motivo da rejeição
 - [x] Testes: publicar carona com CNH pendente deve falhar com mensagem clara

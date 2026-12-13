@@ -40,20 +40,25 @@ public class CnhService {
     private final ArmazenamentoCnh armazenamento;
 
     @Transactional
-    public MotoristaCnhStatusDTO enviarCnh(Usuario usuarioLogado, MultipartFile arquivo) {
+    public MotoristaCnhStatusDTO enviarCnh(Usuario usuarioLogado, MultipartFile frente, MultipartFile verso) {
         PerfilMotorista perfil = buscarPerfil(usuarioLogado.getId());
-        byte[] conteudo = validarImagem(arquivo);
-        String extensao = "jpg".equalsIgnoreCase(identificarAssinatura(conteudo)) ? "jpg" : "png";
-
-        String chaveNova;
+        byte[] conteudoFrente = validarImagem(frente, "frente");
+        byte[] conteudoVerso = validarImagem(verso, "verso");
+        String chaveFrenteNova = null;
+        String chaveVersoNova = null;
         try {
-            chaveNova = armazenamento.salvar(conteudo, extensao);
-        } catch (IOException e) {
-            throw new IllegalStateException("Não foi possível salvar o arquivo da CNH.", e);
+            chaveFrenteNova = salvar(conteudoFrente);
+            chaveVersoNova = salvar(conteudoVerso);
+        } catch (IOException | RuntimeException e) {
+            excluirSilenciosamente(chaveFrenteNova);
+            excluirSilenciosamente(chaveVersoNova);
+            throw new IllegalStateException("Não foi possível salvar as imagens da CNH.", e);
         }
 
-        String chaveAntiga = perfil.getArquivoCnh();
-        perfil.setArquivoCnh(chaveNova);
+        String chaveFrenteAntiga = perfil.getArquivoCnh();
+        String chaveVersoAntiga = perfil.getArquivoCnhVerso();
+        perfil.setArquivoCnh(chaveFrenteNova);
+        perfil.setArquivoCnhVerso(chaveVersoNova);
         perfil.setStatusCnh(StatusCnh.PENDENTE);
         perfil.setMotivoRejeicao(null);
         perfil.setAvaliadoPor(null);
@@ -61,10 +66,11 @@ public class CnhService {
         try {
             perfilMotoristaRepository.save(perfil);
         } catch (RuntimeException e) {
-            excluirSilenciosamente(chaveNova);
+            excluirSilenciosamente(chaveFrenteNova);
+            excluirSilenciosamente(chaveVersoNova);
             throw e;
         }
-        limparArquivoAntigoAposCommit(chaveAntiga);
+        limparArquivosAoConcluir(chaveFrenteNova, chaveVersoNova, chaveFrenteAntiga, chaveVersoAntiga);
         return paraStatusDTO(perfil);
     }
 
@@ -85,26 +91,31 @@ public class CnhService {
      * tamanho e resolução), sem redimensionar: o documento precisa permanecer
      * legível para a coordenação conferir os dados.
      */
-    private byte[] validarImagem(MultipartFile arquivo) {
+    private String salvar(byte[] conteudo) throws IOException {
+        String extensao = "JPEG".equalsIgnoreCase(identificarAssinatura(conteudo)) ? "jpg" : "png";
+        return armazenamento.salvar(conteudo, extensao);
+    }
+
+    private byte[] validarImagem(MultipartFile arquivo, String lado) {
         if (arquivo == null || arquivo.isEmpty()) {
-            throw new RegraDeNegocioException("Envie uma imagem JPEG ou PNG da CNH.");
+            throw new RegraDeNegocioException("Envie a imagem da frente e do verso da CNH.");
         }
         if (arquivo.getSize() > TAMANHO_MAXIMO_BYTES) {
-            throw new RegraDeNegocioException("A imagem da CNH deve ter no máximo 2 MB.");
+            throw new RegraDeNegocioException("A imagem da " + lado + " da CNH deve ter no máximo 2 MB.");
         }
 
         try {
             byte[] bytes = arquivo.getBytes();
             String formatoAssinatura = identificarAssinatura(bytes);
             if (formatoAssinatura == null) {
-                throw new RegraDeNegocioException("A imagem da CNH deve ser JPEG ou PNG válida.");
+                throw new RegraDeNegocioException("A imagem da " + lado + " da CNH deve ser JPEG ou PNG válida.");
             }
             decodificarImagem(bytes, formatoAssinatura);
             return bytes;
         } catch (RegraDeNegocioException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            throw new RegraDeNegocioException("Não foi possível processar a imagem da CNH enviada.");
+            throw new RegraDeNegocioException("Não foi possível processar a imagem da " + lado + " da CNH.");
         }
     }
 
@@ -157,18 +168,20 @@ public class CnhService {
         }
     }
 
-    private void limparArquivoAntigoAposCommit(String chaveAntiga) {
-        if (chaveAntiga == null) {
-            return;
-        }
+    private void limparArquivosAoConcluir(String frenteNova, String versoNovo,
+                                          String frenteAntiga, String versoAntigo) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return; // sem transação ativa (ex.: chamada fora do fluxo web) não há commit para aguardar
+            return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_COMMITTED) {
-                    excluirSilenciosamente(chaveAntiga);
+                    excluirSilenciosamente(frenteAntiga);
+                    excluirSilenciosamente(versoAntigo);
+                } else {
+                    excluirSilenciosamente(frenteNova);
+                    excluirSilenciosamente(versoNovo);
                 }
             }
         });
@@ -186,11 +199,12 @@ public class CnhService {
     }
 
     private MotoristaCnhStatusDTO paraStatusDTO(PerfilMotorista perfil) {
+        boolean enviada = perfil.getArquivoCnh() != null && perfil.getArquivoCnhVerso() != null;
         return new MotoristaCnhStatusDTO(
-                perfil.getStatusCnh(),
-                perfil.getMotivoRejeicao(),
+                enviada ? perfil.getStatusCnh() : StatusCnh.NAO_ENVIADA,
+                enviada ? perfil.getMotivoRejeicao() : null,
                 perfil.getValidadeCnh(),
-                perfil.getAvaliadoEm()
+                enviada ? perfil.getAvaliadoEm() : null
         );
     }
 }

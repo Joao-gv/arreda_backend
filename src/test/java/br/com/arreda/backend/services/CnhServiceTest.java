@@ -69,11 +69,13 @@ class CnhServiceTest {
         perfil.setCnh("01234567890");
         perfil.setValidadeCnh(LocalDate.now().plusYears(3));
         perfil.setUsuario(usuario);
+        perfil.setArquivoCnh("cnh/frente.jpg");
+        perfil.setArquivoCnhVerso("cnh/verso.jpg");
         return perfil;
     }
 
-    private MockMultipartFile arquivoJpeg() {
-        return new MockMultipartFile("arquivo", "cnh.jpg", "image/jpeg", JPEG_1X1);
+    private MockMultipartFile arquivoJpeg(String lado) {
+        return new MockMultipartFile("arquivo" + lado, "cnh.jpg", "image/jpeg", JPEG_1X1);
     }
 
     @Test
@@ -83,18 +85,20 @@ class CnhServiceTest {
         PerfilMotorista perfil = perfil(usuario);
         perfil.setStatusCnh(StatusCnh.REJEITADA);
         perfil.setMotivoRejeicao("Documento ilegÃ­vel");
-        perfil.setArquivoCnh("cnh/antigo.jpg");
+        perfil.setArquivoCnh("cnh/antigo-frente.jpg");
+        perfil.setArquivoCnhVerso("cnh/antigo-verso.jpg");
         when(perfilMotoristaRepository.findByUsuarioId(1L)).thenReturn(Optional.of(perfil));
         when(armazenamento.salvar(any(), anyString())).thenReturn("cnh/nova.jpg");
         when(perfilMotoristaRepository.save(perfil)).thenReturn(perfil);
 
-        MotoristaCnhStatusDTO dto = cnhService.enviarCnh(usuario, arquivoJpeg());
+        MotoristaCnhStatusDTO dto = cnhService.enviarCnh(usuario, arquivoJpeg("Frente"), arquivoJpeg("Verso"));
 
         assertEquals(StatusCnh.PENDENTE, perfil.getStatusCnh());
         assertNull(perfil.getMotivoRejeicao());
         assertNull(perfil.getAvaliadoPor());
         assertNull(perfil.getAvaliadoEm());
         assertEquals("cnh/nova.jpg", perfil.getArquivoCnh());
+        assertEquals("cnh/nova.jpg", perfil.getArquivoCnhVerso());
         assertNotNull(dto);
         assertEquals(StatusCnh.PENDENTE, dto.statusCnh());
     }
@@ -105,7 +109,7 @@ class CnhServiceTest {
         when(perfilMotoristaRepository.findByUsuarioId(99L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNaoEncontradoException.class,
-                () -> cnhService.enviarCnh(usuarioComId(99L), arquivoJpeg()));
+                () -> cnhService.enviarCnh(usuarioComId(99L), arquivoJpeg("Frente"), arquivoJpeg("Verso")));
         verify(armazenamento, never()).salvar(any(), anyString());
     }
 
@@ -114,10 +118,10 @@ class CnhServiceTest {
     void deveRecusarArquivoQueNaoEhImagem() throws IOException {
         Usuario usuario = usuarioComId(1L);
         when(perfilMotoristaRepository.findByUsuarioId(1L)).thenReturn(Optional.of(perfil(usuario)));
-        MockMultipartFile falso = new MockMultipartFile("arquivo", "cnh.jpg",
+        MockMultipartFile falso = new MockMultipartFile("arquivoFrente", "cnh.jpg",
                 "image/jpeg", "isto nao e uma imagem".getBytes());
 
-        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, falso));
+        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, falso, arquivoJpeg("Verso")));
         verify(armazenamento, never()).salvar(any(), anyString());
     }
 
@@ -126,10 +130,10 @@ class CnhServiceTest {
     void deveRecusarArquivoGrande() throws IOException {
         Usuario usuario = usuarioComId(1L);
         when(perfilMotoristaRepository.findByUsuarioId(1L)).thenReturn(Optional.of(perfil(usuario)));
-        MockMultipartFile grande = new MockMultipartFile("arquivo", "cnh.jpg",
+        MockMultipartFile grande = new MockMultipartFile("arquivoFrente", "cnh.jpg",
                 "image/jpeg", new byte[2 * 1024 * 1024 + 1]);
 
-        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, grande));
+        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, grande, arquivoJpeg("Verso")));
         verify(armazenamento, never()).salvar(any(), anyString());
     }
 
@@ -138,10 +142,10 @@ class CnhServiceTest {
     void deveRecusarArquivoVazio() throws IOException {
         Usuario usuario = usuarioComId(1L);
         when(perfilMotoristaRepository.findByUsuarioId(1L)).thenReturn(Optional.of(perfil(usuario)));
-        MockMultipartFile vazio = new MockMultipartFile("arquivo", "cnh.jpg",
+        MockMultipartFile vazio = new MockMultipartFile("arquivoFrente", "cnh.jpg",
                 "image/jpeg", new byte[0]);
 
-        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, vazio));
+        assertThrows(RegraDeNegocioException.class, () -> cnhService.enviarCnh(usuario, vazio, arquivoJpeg("Verso")));
     }
 
     @Test
@@ -167,5 +171,22 @@ class CnhServiceTest {
 
         assertThrows(RecursoNaoEncontradoException.class,
                 () -> cnhService.obterStatus(usuarioComId(99L)));
+    }
+
+    @Test
+    @DisplayName("Perfil sem as duas imagens da CNH aparece como NAO_ENVIADA")
+    void deveInformarDocumentoNaoEnviado() {
+        Usuario usuario = usuarioComId(1L);
+        PerfilMotorista perfil = perfil(usuario);
+        perfil.setArquivoCnh(null);
+        perfil.setArquivoCnhVerso(null);
+        perfil.setStatusCnh(StatusCnh.PENDENTE);
+        when(perfilMotoristaRepository.findByUsuarioId(1L)).thenReturn(Optional.of(perfil));
+
+        MotoristaCnhStatusDTO dto = cnhService.obterStatus(usuario);
+
+        assertEquals(StatusCnh.NAO_ENVIADA, dto.statusCnh());
+        assertNull(dto.motivoRejeicao());
+        assertNull(dto.avaliadoEm());
     }
 }

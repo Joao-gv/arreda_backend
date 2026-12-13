@@ -30,8 +30,7 @@ public class PerfilMotorista {
     private LocalDate validadeCnh;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status_cnh", nullable = false,
-            columnDefinition = "varchar(20) not null default 'PENDENTE'")
+    @Column(name = "status_cnh", nullable = false, length = 20)
     private StatusCnh statusCnh = StatusCnh.PENDENTE;
 
     @Column(name = "motivo_rejeicao")
@@ -39,6 +38,9 @@ public class PerfilMotorista {
 
     @Column(name = "arquivo_cnh", length = 255)
     private String arquivoCnh;
+
+    @Column(name = "arquivo_cnh_verso", length = 255)
+    private String arquivoCnhVerso;
 
     @ManyToOne
     @JoinColumn(name = "avaliado_por")

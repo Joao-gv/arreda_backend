@@ -44,7 +44,9 @@ public class CaronaService {
 
         // S8-07: só publica carona quem tem a CNH aprovada pela coordenação.
         // Perfis antigos sem status (null) também são bloqueados — fail-closed.
-        if (motorista.getStatusCnh() != StatusCnh.APROVADA) {
+        if (motorista.getStatusCnh() != StatusCnh.APROVADA
+                || motorista.getArquivoCnh() == null
+                || motorista.getArquivoCnhVerso() == null) {
             throw new RegraDeNegocioException(
                     "Sua CNH ainda não foi aprovada pela coordenação. Envie o documento em /api/motoristas/me/cnh e aguarde a análise.");
         }

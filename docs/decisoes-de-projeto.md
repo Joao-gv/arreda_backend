@@ -22,10 +22,12 @@ Este documento registra regras de produto e escolhas técnicas que afetam autent
 
 ## CNH do motorista e moderação
 
-- O perfil de motorista nasce com `statusCnh = PENDENTE` e não publica caronas até a coordenação aprovar (`POST /api/caronas/publicar` responde 400 explicando). Perfis criados antes da S8-07, sem status gravado, também ficam bloqueados até a análise.
-- O motorista envia a CNH em `POST /api/motoristas/me/cnh` (multipart `arquivo`, JPEG ou PNG de até 2 MB, conteúdo real verificado pelos mesmos critérios da foto de perfil). O arquivo **não é redimensionado** para permanecer legível na análise.
-- Cada envio devolve o status para `PENDENTE`, limpa motivo/auditoria anteriores e substitui o arquivo antigo (removido do disco após o commit).
-- O arquivo da CNH fica em `arreda.storage.cnh-dir` (padrão `./uploads-cnh`), fora da pasta pública das fotos. **Não existe rota pública**: o documento só sai por `GET /api/admin/cnh/{id}/arquivo`, exclusivo de administradores.
+- O cadastro inicial do perfil de motorista e da CNH ocorre em uma requisição: `POST /api/motorista/perfil` recebe `multipart/form-data` com `cnh`, `validadeCnh`, `arquivoFrente` e `arquivoVerso`. Os dois arquivos são obrigatórios, JPEG ou PNG válidos, até 2 MB cada, e não são redimensionados.
+- O estado de API só fica `PENDENTE` depois que os dois lados foram validados e armazenados. Um perfil legado sem os dois arquivos é apresentado como `NAO_ENVIADA` e não entra na fila de moderação. Apenas CNHs completas podem ser aprovadas e liberar publicação de caronas.
+- Após rejeição, o motorista pode reenviar os dois lados em `POST /api/motoristas/me/cnh` (multipart `arquivoFrente` e `arquivoVerso`). O reenvio devolve o status para `PENDENTE`, limpa motivo/auditoria anteriores e substitui os arquivos antigos após o commit.
+- Os arquivos ficam em `arreda.storage.cnh-dir` (padrão `./uploads-cnh`), fora da pasta pública das fotos. **Não existe rota pública**: administradores acessam a frente por `GET /api/admin/cnh/{perfilMotoristaId}/arquivo/frente` e o verso por `.../arquivo/verso`.
+- No Compose, o diretório `/app/uploads-cnh` usa o volume nomeado `arreda_cnh`, separado do volume público de fotos.
+- Na inicialização do container, o entrypoint ajusta a propriedade dos diretórios montados para o usuário `arreda` antes de iniciar a JVM como não root; isso também corrige volumes nomeados já criados com proprietário root.
 - A moderação fica em `/api/admin/cnh/{perfilMotoristaId}/aprovar` (com a data de validade conferida; vencida é recusada) e `.../rejeitar` (motivo obrigatório). Aprovação limpa o motivo; ambos registram `avaliadoPor` e `avaliadoEm` e disparam e-mail ao motorista (aprovação ou rejeição com o motivo). Contas excluídas/anonimizadas não recebem e-mail.
 - O status e o motivo da rejeição ficam visíveis ao motorista em `GET /api/motoristas/me/cnh`.
 ## E-mail institucional no cadastro

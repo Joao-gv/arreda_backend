@@ -122,6 +122,8 @@ class PublicacaoCaronaCnhTest {
     @DisplayName("CNH APROVADA publica normalmente")
     void devePublicarComCnhAprovada() {
         perfil.setStatusCnh(StatusCnh.APROVADA);
+        perfil.setArquivoCnh("cnh/frente.jpg");
+        perfil.setArquivoCnhVerso("cnh/verso.jpg");
         montarCaminhoFelizDosMocks();
 
         Carona carona = caronaService.publicarCarona(dto, usuario);

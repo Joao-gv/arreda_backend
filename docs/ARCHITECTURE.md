@@ -39,7 +39,10 @@ erDiagram
         long id
         string cnh
         date validade_cnh
-        string status_validacao
+        enum status_cnh "NAO_ENVIADA, PENDENTE, APROVADA, REJEITADA"
+        string arquivo_cnh_frente
+        string arquivo_cnh_verso
+        string motivo_rejeicao
         long usuario_id
     }
 
