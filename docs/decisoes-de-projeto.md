@@ -28,6 +28,14 @@ Este documento registra regras de produto e escolhas técnicas que afetam autent
 - O arquivo da CNH fica em `arreda.storage.cnh-dir` (padrão `./uploads-cnh`), fora da pasta pública das fotos. **Não existe rota pública**: o documento só sai por `GET /api/admin/cnh/{id}/arquivo`, exclusivo de administradores.
 - A moderação fica em `/api/admin/cnh/{perfilMotoristaId}/aprovar` (com a data de validade conferida; vencida é recusada) e `.../rejeitar` (motivo obrigatório). Aprovação limpa o motivo; ambos registram `avaliadoPor` e `avaliadoEm` e disparam e-mail ao motorista (aprovação ou rejeição com o motivo). Contas excluídas/anonimizadas não recebem e-mail.
 - O status e o motivo da rejeição ficam visíveis ao motorista em `GET /api/motoristas/me/cnh`.
+## E-mail institucional no cadastro
+
+- O cadastro (`POST /api/usuarios/register`) aceita apenas e-mails com domínio institucional. A lista de domínios vem da propriedade `arreda.dominios-permitidos` (padrão: `ifmg.edu.br,academico.ifmg.edu.br`) e pode ser alterada sem recompilar.
+- O e-mail do aluno é `RA@academico.ifmg.edu.br` (RA numérico) e o de servidor, `@ifmg.edu.br`. A validação verifica somente o domínio, não o formato do RA.
+- A comparação ignora maiúsculas e minúsculas: `Joao@ACADEMICO.IFMG.EDU.BR` é aceito e gravado em minúsculas.
+- O domínio completo precisa constar da lista; um subdomínio parecido (`fulano@ifmg.edu.br.invasor.com`) é rejeitado.
+- A regra vale somente no cadastro. Login, recuperação de senha e reenvio de confirmação aceitam qualquer e-mail, para não bloquear contas já existentes. Não há fluxo de convites no projeto.
+- A mensagem de erro lista os domínios configurados, por exemplo: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @academico.ifmg.edu.br)".
 
 ## E-mail em desenvolvimento
 
