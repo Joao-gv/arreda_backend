@@ -1,5 +1,6 @@
 package br.com.arreda.backend.models;
 
+import br.com.arreda.backend.enums.StatusCnh;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -7,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,8 +29,24 @@ public class PerfilMotorista {
     @Column(name = "validade_cnh", nullable = false)
     private LocalDate validadeCnh;
 
-    @Column(name = "status_validacao")
-    private String statusValidacao;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_cnh", nullable = false,
+            columnDefinition = "varchar(20) not null default 'PENDENTE'")
+    private StatusCnh statusCnh = StatusCnh.PENDENTE;
+
+    @Column(name = "motivo_rejeicao")
+    private String motivoRejeicao;
+
+    @Column(name = "arquivo_cnh", length = 255)
+    private String arquivoCnh;
+
+    @ManyToOne
+    @JoinColumn(name = "avaliado_por")
+    @ToString.Exclude
+    private Usuario avaliadoPor;
+
+    @Column(name = "avaliado_em")
+    private LocalDateTime avaliadoEm;
 
     // Relacionamento 1:1 onde ESTA tabela é a dona da chave estrangeira
     @OneToOne

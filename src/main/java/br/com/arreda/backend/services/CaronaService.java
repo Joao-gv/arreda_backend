@@ -4,6 +4,7 @@ import br.com.arreda.backend.dto.CaronaCreateDTO;
 import br.com.arreda.backend.dto.CaronaResumoDTO;
 import br.com.arreda.backend.dto.HistoricoCaronaDTO;
 import br.com.arreda.backend.enums.StatusCarona;
+import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.enums.StatusParticipacao;
 import br.com.arreda.backend.enums.TipoParticipacao;
 import br.com.arreda.backend.exception.RecursoNaoEncontradoException;
@@ -40,6 +41,13 @@ public class CaronaService {
         PerfilMotorista motorista = perfilMotoristaRepository.findByUsuarioId(usuarioLogado.getId())
                 .orElseThrow(() -> new RegraDeNegocioException(
                         "Você precisa ter um perfil de motorista para publicar caronas."));
+
+        // S8-07: só publica carona quem tem a CNH aprovada pela coordenação.
+        // Perfis antigos sem status (null) também são bloqueados — fail-closed.
+        if (motorista.getStatusCnh() != StatusCnh.APROVADA) {
+            throw new RegraDeNegocioException(
+                    "Sua CNH ainda não foi aprovada pela coordenação. Envie o documento em /api/motoristas/me/cnh e aguarde a análise.");
+        }
 
         Veiculo veiculo = veiculoRepository.findById(dto.veiculoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Veiculo não encontrado."));

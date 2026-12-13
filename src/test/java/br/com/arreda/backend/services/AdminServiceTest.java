@@ -5,6 +5,7 @@ import br.com.arreda.backend.dto.admin.AdminMetricasDTO;
 import br.com.arreda.backend.dto.admin.AdminUsuarioDTO;
 import br.com.arreda.backend.enums.PapelUsuario;
 import br.com.arreda.backend.enums.StatusCarona;
+import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.models.PerfilMotorista;
 import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.repositories.CaronaRepository;
@@ -50,7 +51,7 @@ class AdminServiceTest {
     void deveMontarMetricas() {
         // Preparar
         when(usuarioRepository.count()).thenReturn(12L);
-        when(perfilMotoristaRepository.countByStatusValidacao(AdminService.STATUS_CNH_APROVADO)).thenReturn(4L);
+        when(perfilMotoristaRepository.countByStatusCnh(StatusCnh.APROVADA)).thenReturn(4L);
         when(caronaRepository.contarCaronasNoPeriodo(any(), any())).thenReturn(7L);
         when(caronaRepository.countByStatus(StatusCarona.CONCLUIDA)).thenReturn(3L);
 

@@ -1,5 +1,6 @@
 package br.com.arreda.backend.repositories;
 
+import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.models.PerfilMotorista;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,6 @@ import java.util.Optional;
 public interface PerfilMotoristaRepository extends JpaRepository<PerfilMotorista, Long> {
     // Herda todas as operações de CRUD básicas (save, findById, delete, etc.)
     Optional<PerfilMotorista> findByUsuarioId(long usuarioId);
-     Page<PerfilMotorista> findByStatusValidacao(String statusValidacao, Pageable pageable);
-     long countByStatusValidacao(String statusValidacao);
+    Page<PerfilMotorista> findByStatusCnh(StatusCnh statusCnh, Pageable pageable);
+    long countByStatusCnh(StatusCnh statusCnh);
 }
