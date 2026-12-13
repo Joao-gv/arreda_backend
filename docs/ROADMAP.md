@@ -790,18 +790,18 @@ Restringir o cadastro a domínios institucionais mantém a plataforma alinhada a
 A análise da CNH permite verificar os dados do motorista antes da publicação de caronas e exige armazenamento protegido por se tratar de documento sensível.
 
 **Passo a passo**
-- [ ] Adicionar em `PerfilMotorista`: `statusCnh` (enum `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, `arquivoCnh`, `validadeCnh`, `avaliadoPor`, `avaliadoEm` + migração
-- [ ] `POST /api/motoristas/me/cnh` com upload do documento (reaproveitar as validações de arquivo da `S7-09`)
-- [ ] Guardar o arquivo em diretório **não público** — a CNH é dado sensível e não pode ser acessível por URL adivinhável
-- [ ] Ao enviar (ou reenviar após rejeição), o status volta para `PENDENTE`
-- [ ] Regra de negócio: **só motorista com `statusCnh = APROVADA` pode publicar carona** — aplicar no serviço de criação de carona
-- [ ] `GET /api/motoristas/me/cnh` devolvendo o status e o motivo da rejeição
-- [ ] Testes: publicar carona com CNH pendente deve falhar com mensagem clara
+- [x] Adicionar em `PerfilMotorista`: `statusCnh` (enum `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, `arquivoCnh`, `validadeCnh`, `avaliadoPor`, `avaliadoEm` + migração (`ddl-auto=update`, decisão vigente — sem Flyway)
+- [x] `POST /api/motoristas/me/cnh` com upload do documento (reaproveitar as validações de arquivo da `S7-09`)
+- [x] Guardar o arquivo em diretório **não público** — a CNH é dado sensível e não pode ser acessível por URL adivinhável
+- [x] Ao enviar (ou reenviar após rejeição), o status volta para `PENDENTE`
+- [x] Regra de negócio: **só motorista com `statusCnh = APROVADA` pode publicar carona** — aplicar no serviço de criação de carona
+- [x] `GET /api/motoristas/me/cnh` devolvendo o status e o motivo da rejeição
+- [x] Testes: publicar carona com CNH pendente deve falhar com mensagem clara
 
 **Critérios de aceite**
-- [ ] Motorista com CNH pendente recebe erro explicativo ao tentar publicar carona
-- [ ] O arquivo da CNH não é acessível sem autenticação de admin
-- [ ] Reenviar documento após rejeição volta o status para pendente e limpa o motivo anterior
+- [x] Motorista com CNH pendente recebe erro explicativo ao tentar publicar carona
+- [x] O arquivo da CNH não é acessível sem autenticação de admin (rota de download exclusiva de admin, S8-08)
+- [x] Reenviar documento após rejeição volta o status para pendente e limpa o motivo anterior
 
 **Referências**
 - [OWASP — File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
@@ -814,18 +814,18 @@ A análise da CNH permite verificar os dados do motorista antes da publicação 
 **Área:** backend · **Prioridade:** alta · **Estimativa:** M (6h) · **Dependências:** `S8-01`, `S8-07`
 
 **Passo a passo**
-- [ ] `POST /api/admin/cnh/{perfilMotoristaId}/aprovar` recebendo a data de validade conferida
-- [ ] `POST /api/admin/cnh/{perfilMotoristaId}/rejeitar` recebendo `{ "motivo": "..." }` (motivo obrigatório)
-- [ ] `GET /api/admin/cnh/{perfilMotoristaId}/arquivo` servindo o documento **apenas para admin**
-- [ ] Registrar quem avaliou e quando (auditoria — importante para o relatório do projeto)
-- [ ] Disparar e-mail ao motorista informando aprovação ou rejeição (reaproveitar o `EmailService` da `S7-01`)
-- [ ] Não permitir aprovar uma CNH com validade vencida
+- [x] `POST /api/admin/cnh/{perfilMotoristaId}/aprovar` recebendo a data de validade conferida
+- [x] `POST /api/admin/cnh/{perfilMotoristaId}/rejeitar` recebendo `{ "motivo": "..." }` (motivo obrigatório)
+- [x] `GET /api/admin/cnh/{perfilMotoristaId}/arquivo` servindo o documento **apenas para admin**
+- [x] Registrar quem avaliou e quando (auditoria — importante para o relatório do projeto)
+- [x] Disparar e-mail ao motorista informando aprovação ou rejeição (reaproveitar o `EmailService` da `S7-01`)
+- [x] Não permitir aprovar uma CNH com validade vencida
 
 **Critérios de aceite**
-- [ ] Aprovar libera imediatamente a publicação de caronas para aquele motorista
-- [ ] Rejeitar sem motivo retorna 400
-- [ ] O motorista recebe e-mail nos dois casos
-- [ ] O banco registra `avaliadoPor` e `avaliadoEm`
+- [x] Aprovar libera imediatamente a publicação de caronas para aquele motorista
+- [x] Rejeitar sem motivo retorna 400
+- [x] O motorista recebe e-mail nos dois casos
+- [x] O banco registra `avaliadoPor` e `avaliadoEm`
 
 **Referências**
 - [Spring — retornando arquivos (`ResponseEntity<Resource>`)](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html)
