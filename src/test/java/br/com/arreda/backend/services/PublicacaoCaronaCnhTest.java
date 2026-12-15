@@ -47,6 +47,9 @@ class PublicacaoCaronaCnhTest {
     @Mock
     private PerfilMotoristaRepository perfilMotoristaRepository;
 
+    @Mock
+    private NotificacaoCancelamentoCaronaService notificacaoCancelamentoCaronaService;
+
     @InjectMocks
     private CaronaService caronaService;
 

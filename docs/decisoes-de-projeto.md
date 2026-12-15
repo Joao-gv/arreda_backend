@@ -2,6 +2,14 @@
 
 Este documento registra regras de produto e escolhas técnicas que afetam autenticação, envio de e-mail e fotos de perfil. A referência dos endpoints HTTP continua sendo o Swagger UI, disponível em `/swagger-ui.html` quando a API está em execução.
 
+## Cancelamento de caronas confirmadas
+
+- O passageiro pode cancelar imediatamente a própria participação `CONFIRMADO` por `POST /api/caronas/{idCarona}/cancelar-participacao`, informando um `motivo` obrigatório de até 1000 caracteres. O cancelamento devolve a vaga e reabre uma carona `LOTADA` como `ATIVA`.
+- O motorista pode cancelar uma participação específica por `PUT /api/caronas/{idCarona}/participacoes/{idParticipacao}/cancelar`, também informando motivo obrigatório. O passageiro afetado recebe um e-mail com o motivo.
+- O motorista pode cancelar a carona inteira por `PUT /api/caronas/{idCarona}/cancelar`. Participações de passageiros pendentes ou confirmadas são canceladas e os passageiros afetados recebem um e-mail.
+- Quando o passageiro cancela, o motorista recebe um e-mail com o motivo informado. Os e-mails são preparados após o commit; falhas de envio não desfazem o cancelamento.
+- Apenas o dono da participação pode cancelá-la como passageiro, e apenas o motorista da carona pode cancelar participações de terceiros ou a carona inteira. As operações não são permitidas após a partida ou em caronas já encerradas.
+
 ## Confirmação de e-mail
 
 - Contas novas começam com `email_verificado = false`; o login só é permitido após a confirmação.
