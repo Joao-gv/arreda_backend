@@ -1,6 +1,5 @@
 package br.com.arreda.backend.repositories;
 
-import br.com.arreda.backend.dto.CaronaResponseDTO;
 import br.com.arreda.backend.enums.StatusCarona;
 import br.com.arreda.backend.models.Carona;
 import org.springframework.data.jpa.repository.JpaRepository;

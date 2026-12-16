@@ -1,6 +1,5 @@
 package br.com.arreda.backend.services;
 
-import br.com.arreda.backend.enums.StatusParticipacao;
 import br.com.arreda.backend.models.Carona;
 import br.com.arreda.backend.models.ParticipacaoCarona;
 import br.com.arreda.backend.models.Usuario;

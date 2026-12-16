@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import br.com.arreda.backend.dto.UsuarioUpdateDTO;
 import br.com.arreda.backend.exception.RecursoNaoEncontradoException;
 
@@ -18,9 +19,15 @@ public class UsuarioService {
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder; // Escrito corretamente e injetado pelo Lombok
     private final ConfirmacaoEmailService confirmacaoEmailService;
+    private final FotoPerfilService fotoPerfilService;
 
     @Transactional
     public Usuario salvarUsuario(UsuarioCreateDTO dto) {
+        return salvarUsuario(dto, null);
+    }
+
+    @Transactional
+    public Usuario salvarUsuario(UsuarioCreateDTO dto, MultipartFile foto) {
 
         // 1. Formata o e-mail para minúsculas
         String emailFormatado = dto.email().toLowerCase().trim();
@@ -43,7 +50,13 @@ public class UsuarioService {
         // 5. Salva o usuário (nasce com emailVerificado = false)
         Usuario salvo = repository.save(usuario);
 
-        // 6. Envia o link de confirmação de e-mail (assíncrono; falhas não derrubam o cadastro)
+        // 6. A foto é opcional e usa a mesma validação e armazenamento do perfil autenticado.
+        // Se ela for inválida, a transação do cadastro é revertida antes do envio do e-mail.
+        if (foto != null && !foto.isEmpty()) {
+            fotoPerfilService.atualizarFoto(salvo.getId(), foto);
+        }
+
+        // 7. Envia o link de confirmação de e-mail (assíncrono; falhas não derrubam o cadastro)
         confirmacaoEmailService.enviarConfirmacao(salvo);
         return salvo;
     }

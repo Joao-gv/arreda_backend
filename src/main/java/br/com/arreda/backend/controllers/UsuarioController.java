@@ -1,7 +1,7 @@
 package br.com.arreda.backend.controllers;
 
 import br.com.arreda.backend.dto.*;
-import br.com.arreda.backend.models.Carona;
+
 import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.services.*;
 import br.com.arreda.backend.repositories.PerfilMotoristaRepository;
@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.NonNull;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
@@ -18,9 +18,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
+
 import java.util.List;
-import java.time.Duration;
 
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.multipart.MultipartFile;
@@ -38,11 +37,25 @@ public class UsuarioController {
     private final FotoPerfilService fotoPerfilService;
     private final ExclusaoContaService exclusaoContaService;
 
-    @PostMapping("register")
+    @PostMapping(value = "register", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> registrarUsuario(@Valid @RequestBody UsuarioCreateDTO dto) {
         try {
             usuarioService.salvarUsuario(dto);
 
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body("Usuário cadastrado com sucesso!");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(e.getMessage());
+        }
+    }
+
+    @PostMapping(value = "register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> registrarUsuarioComFoto(
+            @Valid @RequestPart("usuario") UsuarioCreateDTO dto,
+            @RequestPart(value = "foto", required = false) MultipartFile foto) {
+        try {
+            usuarioService.salvarUsuario(dto, foto);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body("Usuário cadastrado com sucesso!");
         } catch (IllegalArgumentException e) {
@@ -95,7 +108,7 @@ public class UsuarioController {
         byte[] conteudo = fotoPerfilService.buscarFoto(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
-                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
+                .cacheControl(CacheControl.noStore())
                 .body(conteudo);
     }
 
