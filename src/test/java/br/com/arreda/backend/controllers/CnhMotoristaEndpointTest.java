@@ -3,7 +3,6 @@ package br.com.arreda.backend.controllers;
 import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.models.PerfilMotorista;
 import br.com.arreda.backend.models.Usuario;
-import br.com.arreda.backend.models.Veiculo;
 import br.com.arreda.backend.repositories.PerfilMotoristaRepository;
 import br.com.arreda.backend.repositories.TokenVerificacaoRepository;
 import br.com.arreda.backend.repositories.UsuarioRepository;

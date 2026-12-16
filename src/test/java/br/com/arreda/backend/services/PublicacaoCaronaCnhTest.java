@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 
 /**
  * Regra da S8-07: só publica carona quem tem CNH APROVADA pela coordenação.
@@ -46,6 +45,9 @@ class PublicacaoCaronaCnhTest {
 
     @Mock
     private PerfilMotoristaRepository perfilMotoristaRepository;
+
+    @Mock
+    private NotificacaoCancelamentoCaronaService notificacaoCancelamentoCaronaService;
 
     @InjectMocks
     private CaronaService caronaService;

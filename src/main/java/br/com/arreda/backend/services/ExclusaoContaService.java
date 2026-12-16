@@ -5,7 +5,6 @@ import br.com.arreda.backend.enums.StatusParticipacao;
 import br.com.arreda.backend.enums.TipoToken;
 import br.com.arreda.backend.exception.RecursoNaoEncontradoException;
 import br.com.arreda.backend.exception.RegraDeNegocioException;
-import br.com.arreda.backend.models.TokenVerificacao;
 import br.com.arreda.backend.models.Usuario;
 import br.com.arreda.backend.repositories.CaronaRepository;
 import br.com.arreda.backend.repositories.ParticipacaoCaronaRepository;

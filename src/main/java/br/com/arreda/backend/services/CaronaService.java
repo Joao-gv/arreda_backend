@@ -3,6 +3,7 @@ package br.com.arreda.backend.services;
 import br.com.arreda.backend.dto.CaronaCreateDTO;
 import br.com.arreda.backend.dto.CaronaResumoDTO;
 import br.com.arreda.backend.dto.HistoricoCaronaDTO;
+import br.com.arreda.backend.dto.MotivoCancelamentoDTO;
 import br.com.arreda.backend.enums.StatusCarona;
 import br.com.arreda.backend.enums.StatusCnh;
 import br.com.arreda.backend.enums.StatusParticipacao;
@@ -18,10 +19,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import br.com.arreda.backend.repositories.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,6 +35,7 @@ public class CaronaService {
     private final ParticipacaoCaronaRepository participacaoCaronaRepository;
     private final VeiculoRepository veiculoRepository;
     private final PerfilMotoristaRepository perfilMotoristaRepository;
+    private final NotificacaoCancelamentoCaronaService notificacaoCancelamentoCaronaService;
 
     @Transactional
     public Carona publicarCarona(CaronaCreateDTO dto, Usuario usuarioLogado) {
@@ -131,6 +133,115 @@ public class CaronaService {
     }
 
     @Transactional
+    public void cancelarParticipacaoPeloPassageiro(Long idCarona, Long idUsuarioAutenticado,
+                                                    MotivoCancelamentoDTO dto) {
+        Carona carona = buscarCaronaParaCancelamento(idCarona);
+        ParticipacaoCarona participacao = participacaoCaronaRepository
+                .findByUsuarioIdAndCaronaId(idUsuarioAutenticado, idCarona)
+                .orElseThrow(() -> new RegraDeNegocioException(
+                        "Você não possui participação nesta carona."));
+        if (participacao.getTipo() != TipoParticipacao.PASSAGEIRO
+                || participacao.getStatus() != StatusParticipacao.CONFIRMADO) {
+            throw new RegraDeNegocioException(
+                    "Somente o passageiro com participação confirmada pode cancelar esta vaga.");
+        }
+
+        cancelarParticipacaoConfirmada(carona, participacao);
+        String motivo = dto.motivo().trim();
+        executarAposCommit(() -> notificacaoCancelamentoCaronaService
+                .notificarCancelamentoPeloPassageiro(participacao, motivo));
+    }
+
+    @Transactional
+    public void cancelarPassageiroPeloMotorista(Long idCarona, Long idParticipacao,
+                                                 Long idUsuarioAutenticado, MotivoCancelamentoDTO dto) {
+        Carona carona = buscarCaronaParaCancelamento(idCarona);
+        validarMotoristaDaCarona(carona, idUsuarioAutenticado);
+        ParticipacaoCarona participacao = buscarParticipacaoDaCarona(idCarona, idParticipacao);
+        if (participacao.getTipo() != TipoParticipacao.PASSAGEIRO
+                || participacao.getStatus() != StatusParticipacao.CONFIRMADO) {
+            throw new RegraDeNegocioException(
+                    "Somente uma participação confirmada de passageiro pode ser cancelada.");
+        }
+
+        cancelarParticipacaoConfirmada(carona, participacao);
+        String motivo = dto.motivo().trim();
+        executarAposCommit(() -> notificacaoCancelamentoCaronaService
+                .notificarCancelamentoPeloMotorista(participacao, motivo));
+    }
+
+    @Transactional
+    public void cancelarCaronaPeloMotorista(Long idCarona, Long idUsuarioAutenticado) {
+        Carona carona = buscarCaronaParaCancelamento(idCarona);
+        validarMotoristaDaCarona(carona, idUsuarioAutenticado);
+
+        List<ParticipacaoCarona> participacoesAfetadas = participacaoCaronaRepository
+                .findAllByCaronaIdAndTipo(idCarona, TipoParticipacao.PASSAGEIRO)
+                .stream()
+                .filter(p -> p.getStatus() == StatusParticipacao.PENDENTE
+                        || p.getStatus() == StatusParticipacao.CONFIRMADO)
+                .toList();
+        participacoesAfetadas.forEach(p -> p.setStatus(StatusParticipacao.CANCELADO));
+        participacaoCaronaRepository.saveAll(participacoesAfetadas);
+        carona.setStatus(StatusCarona.CANCELADA);
+        caronaRepository.save(carona);
+
+        executarAposCommit(() -> notificacaoCancelamentoCaronaService
+                .notificarCancelamentoDaCarona(carona, participacoesAfetadas));
+    }
+
+    private void cancelarParticipacaoConfirmada(Carona carona, ParticipacaoCarona participacao) {
+        participacao.setStatus(StatusParticipacao.CANCELADO);
+        participacaoCaronaRepository.save(participacao);
+        carona.setVagasDisponiveis(carona.getVagasDisponiveis() + 1);
+        if (carona.getStatus() == StatusCarona.LOTADA) {
+            carona.setStatus(StatusCarona.ATIVA);
+        }
+        caronaRepository.save(carona);
+    }
+
+    private ParticipacaoCarona buscarParticipacaoDaCarona(Long idCarona, Long idParticipacao) {
+        ParticipacaoCarona participacao = participacaoCaronaRepository.findById(idParticipacao)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Participação não encontrada."));
+        if (!participacao.getCarona().getId().equals(idCarona)) {
+            throw new RegraDeNegocioException("Esta participação não pertence à carona informada.");
+        }
+        return participacao;
+    }
+
+    private Carona buscarCaronaParaCancelamento(Long idCarona) {
+        Carona carona = caronaRepository.findById(idCarona)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Carona não encontrada."));
+        if (carona.getStatus() != StatusCarona.ATIVA && carona.getStatus() != StatusCarona.LOTADA) {
+            throw new RegraDeNegocioException("Esta carona não está mais disponível para cancelamento.");
+        }
+        if (!carona.getDataHoraPartida().isAfter(LocalDateTime.now())) {
+            throw new RegraDeNegocioException("Não é possível cancelar uma carona após o horário da partida.");
+        }
+        return carona;
+    }
+
+    private void validarMotoristaDaCarona(Carona carona, Long idUsuarioAutenticado) {
+        Long idMotorista = carona.getPerfilMotorista().getUsuario().getId();
+        if (!idMotorista.equals(idUsuarioAutenticado)) {
+            throw new RegraDeNegocioException("Apenas o motorista desta carona pode cancelá-la.");
+        }
+    }
+
+    private void executarAposCommit(Runnable notificacao) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notificacao.run();
+                }
+            });
+        } else {
+            notificacao.run();
+        }
+    }
+
+    @Transactional
     public void aceitarPassageiro(Long idCarona, Long idParticipacao, Long idUsuarioAutenticado) {
 
         Carona carona = caronaRepository.findById(idCarona)
@@ -139,6 +250,10 @@ public class CaronaService {
         Long idMotoristaDaCarona = carona.getPerfilMotorista().getUsuario().getId();
         if (!idMotoristaDaCarona.equals(idUsuarioAutenticado)) {
             throw new RegraDeNegocioException("Apenas o motorsta desta carona pode aceitar passageiros.");
+        }
+
+        if (carona.getStatus() != StatusCarona.ATIVA) {
+            throw new RegraDeNegocioException("Esta carona não está aceitando confirmações.");
         }
 
         ParticipacaoCarona participacao = participacaoCaronaRepository.findById(idParticipacao)

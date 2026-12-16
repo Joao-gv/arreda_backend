@@ -28,7 +28,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -287,7 +286,7 @@ class AdminCnhEndpointTest {
                 .andExpect(status().isCreated());
         Usuario motoristaSemArquivo = usuarios.findByEmail(email).orElseThrow();
         confirmarEmail(motoristaSemArquivo);
-        String token = logar(email);
+        
 
         PerfilMotorista perfilIncompleto = new PerfilMotorista();
         perfilIncompleto.setCnh("cnh-" + UUID.randomUUID());

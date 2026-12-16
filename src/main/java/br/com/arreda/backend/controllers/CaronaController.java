@@ -2,6 +2,7 @@ package br.com.arreda.backend.controllers;
 
 import br.com.arreda.backend.dto.CaronaCreateDTO;
 import br.com.arreda.backend.dto.ParticipacaoResponseDTO;
+import br.com.arreda.backend.dto.MotivoCancelamentoDTO;
 import br.com.arreda.backend.models.Carona;
 import br.com.arreda.backend.models.ParticipacaoCarona;
 import br.com.arreda.backend.models.Usuario;
@@ -98,6 +99,36 @@ public class CaronaController {
         Long idLogado = usuarioLogado.getId();
 
         caronaService.rejeitarPassageiro(idCarona, idParticipacao, idLogado);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{idCarona}/cancelar-participacao")
+    public ResponseEntity<Void> cancelarParticipacaoPeloPassageiro(
+            @PathVariable Long idCarona,
+            @RequestBody @Valid MotivoCancelamentoDTO dto) {
+        Usuario usuarioLogado = (Usuario) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
+        caronaService.cancelarParticipacaoPeloPassageiro(idCarona, usuarioLogado.getId(), dto);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{idCarona}/participacoes/{idParticipacao}/cancelar")
+    public ResponseEntity<Void> cancelarPassageiroPeloMotorista(
+            @PathVariable Long idCarona,
+            @PathVariable Long idParticipacao,
+            @RequestBody @Valid MotivoCancelamentoDTO dto) {
+        Usuario usuarioLogado = (Usuario) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
+        caronaService.cancelarPassageiroPeloMotorista(
+                idCarona, idParticipacao, usuarioLogado.getId(), dto);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{idCarona}/cancelar")
+    public ResponseEntity<Void> cancelarCaronaPeloMotorista(@PathVariable Long idCarona) {
+        Usuario usuarioLogado = (Usuario) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
+        caronaService.cancelarCaronaPeloMotorista(idCarona, usuarioLogado.getId());
         return ResponseEntity.noContent().build();
     }
 

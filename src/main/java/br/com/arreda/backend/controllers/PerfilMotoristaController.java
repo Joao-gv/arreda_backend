@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-import br.com.arreda.backend.models.Usuario;
+
 
 @RestController
 @RequestMapping("/api/motorista/perfil")

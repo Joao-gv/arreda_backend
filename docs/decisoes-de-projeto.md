@@ -2,6 +2,14 @@
 
 Este documento registra regras de produto e escolhas técnicas que afetam autenticação, envio de e-mail e fotos de perfil. A referência dos endpoints HTTP continua sendo o Swagger UI, disponível em `/swagger-ui.html` quando a API está em execução.
 
+## Cancelamento de caronas confirmadas
+
+- O passageiro pode cancelar imediatamente a própria participação `CONFIRMADO` por `POST /api/caronas/{idCarona}/cancelar-participacao`, informando um `motivo` obrigatório de até 1000 caracteres. O cancelamento devolve a vaga e reabre uma carona `LOTADA` como `ATIVA`.
+- O motorista pode cancelar uma participação específica por `PUT /api/caronas/{idCarona}/participacoes/{idParticipacao}/cancelar`, também informando motivo obrigatório. O passageiro afetado recebe um e-mail com o motivo.
+- O motorista pode cancelar a carona inteira por `PUT /api/caronas/{idCarona}/cancelar`. Participações de passageiros pendentes ou confirmadas são canceladas e os passageiros afetados recebem um e-mail.
+- Quando o passageiro cancela, o motorista recebe um e-mail com o motivo informado. Os e-mails são preparados após o commit; falhas de envio não desfazem o cancelamento.
+- Apenas o dono da participação pode cancelá-la como passageiro, e apenas o motorista da carona pode cancelar participações de terceiros ou a carona inteira. As operações não são permitidas após a partida ou em caronas já encerradas.
+
 ## Confirmação de e-mail
 
 - Contas novas começam com `email_verificado = false`; o login só é permitido após a confirmação.
@@ -62,13 +70,14 @@ Esse comando libera todas as contas afetadas; não o execute em um ambiente comp
 
 ## Fotos de perfil
 
+- O cadastro continua aceitando JSON em `POST /api/usuarios/register`; também aceita `multipart/form-data` com a parte JSON `usuario` e uma parte opcional `foto`. A foto é validada e armazenada dentro da transação do cadastro, antes do envio da confirmação de e-mail.
 - Upload e remoção usam o usuário autenticado: `POST /api/usuarios/me/foto` e `DELETE /api/usuarios/me/foto`. Um usuário não escolhe o ID de outra conta no corpo da requisição.
 - `GET /api/usuarios/{id}/foto` é público para que as fotos possam aparecer em perfis e cards.
 - O upload recebe a parte multipart `foto`, aceita imagens JPEG ou PNG de até 2 MB e verifica o conteúdo real do arquivo. A aplicação converte o resultado para JPEG com dimensão máxima de 512×512.
 - Cada arquivo recebe uma chave aleatória em `foto/{uuid}.jpg`. O PostgreSQL guarda a chave em `foto_key`; o conteúdo da imagem fica no sistema de arquivos.
 - No Compose, o diretório `/app/uploads` é montado no volume nomeado `arreda_uploads`. Na execução pela IDE, o padrão é `./uploads` na raiz do repositório. O caminho pode ser configurado com `ARREDA_UPLOAD_DIR`.
 - Trocar a foto atualiza a chave do usuário e tenta remover o arquivo anterior após o commit do banco; falhas na remoção são registradas no log da API. Remover a foto apaga a chave e o arquivo associado.
-- O endpoint de leitura retorna `404` quando o usuário não tem foto.
+- A rota pública de leitura envia `Cache-Control: no-store` para reduzir a retenção de fotos removidas no cache HTTP do navegador. Ela retorna `404` quando o usuário não tem foto; a limpeza imediata de caches antigos em outros navegadores não pode ser garantida pelo frontend.
 
 ## Documentação dos endpoints
 
