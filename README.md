@@ -19,7 +19,7 @@ Pré-requisito: Docker Desktop instalado e em execução.
    docker compose logs -f api
    ```
 
-A API fica em `http://localhost:8080` e o PostgreSQL em `localhost:5433`. As fotos de perfil são mantidas no volume Docker `arreda_uploads`. `docker compose down` preserva esse volume; `docker compose down -v` o remove.
+A API fica em `http://localhost:8080` e o PostgreSQL em `localhost:5433`. As fotos de perfil e os documentos de CNH são mantidos nos volumes Docker `arreda_uploads` e `arreda_cnh`. `docker compose down` preserva esses volumes; `docker compose down -v` os remove.
 
 Para parar os containers sem remover os volumes:
 
@@ -58,4 +58,4 @@ Com a aplicação em execução, acesse o Swagger UI em <http://localhost:8080/s
 - **Carlos Eduardo** - *Lider da equipe*
 - **João Vieira** - *Responsável técnico*
 - **João Vitor** -*Responsável pela apresentação*
-- **Victor Fernandes** - *Responsável pela documentação* 
+- **Victor Fernandes** - *Responsável pela documentação*

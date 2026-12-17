@@ -6,5 +6,6 @@ public record UsuarioMeDTO(
     String email,
     String telefone,
     boolean ehMotorista,
-    String fotoUrl
+    String fotoUrl,
+    String papel
 ) {}

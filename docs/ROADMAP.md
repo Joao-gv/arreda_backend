@@ -637,7 +637,7 @@ A exclusão deve atender aos direitos do titular sem invalidar registros histór
 
 ## Sprint 8 — Segurança, Moderação e Controle de Acesso
 
-**Status:** Planejada
+**Status:** Em andamento
 
 **Objetivo:** Restringir o uso à comunidade institucional, proteger as funções administrativas e viabilizar a moderação de motoristas.
 
@@ -743,19 +743,19 @@ Um papel administrativo explícito é necessário para restringir operações de
 Restringir o cadastro a domínios institucionais mantém a plataforma alinhada ao público previsto e reforça a confiança entre participantes.
 
 **Passo a passo**
-- [ ] Criar a anotação de validação customizada `@EmailInstitucional` com seu `ConstraintValidator`
-- [ ] Ler a lista de domínios permitidos de uma propriedade de configuração (`arreda.dominios-permitidos=ifmg.edu.br,aluno.ifmg.edu.br`) — **não** deixe fixo no código, a coordenação pode pedir mais domínios
-- [ ] Comparar sempre em minúsculas e validar o formato do e-mail antes do domínio
-- [ ] Aplicar a anotação no DTO de cadastro
-- [ ] Mensagem de erro clara: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @aluno.ifmg.edu.br)"
-- [ ] Aplicar a mesma regra em qualquer outro ponto que aceite e-mail (convites, se existirem)
-- [ ] Testes: domínio válido, domínio inválido, maiúsculas/minúsculas, subdomínio parecido (`ifmg.edu.br.fake.com` deve ser **rejeitado**)
+- [x] Criar a anotação de validação customizada `@EmailInstitucional` com seu `ConstraintValidator`
+- [x] Ler a lista de domínios permitidos de uma propriedade de configuração (`arreda.dominios-permitidos=ifmg.edu.br,academico.ifmg.edu.br`) — **não** deixe fixo no código, a coordenação pode pedir mais domínios
+- [x] Comparar sempre em minúsculas e validar o formato do e-mail antes do domínio
+- [x] Aplicar a anotação no DTO de cadastro
+- [x] Mensagem de erro clara: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @academico.ifmg.edu.br)"
+- [x] Aplicar a mesma regra em qualquer outro ponto que aceite e-mail (convites, se existirem) — não existem; login e recuperação ficam livres para contas já existentes (ver `decisoes-de-projeto.md`)
+- [x] Testes: domínio válido, domínio inválido, maiúsculas/minúsculas, subdomínio parecido (`ifmg.edu.br.fake.com` deve ser **rejeitado**)
 
 **Critérios de aceite**
-- [ ] `joao@gmail.com` é rejeitado com 400 e mensagem amigável
-- [ ] `Joao@ALUNO.IFMG.EDU.BR` é aceito
-- [ ] `fulano@ifmg.edu.br.invasor.com` é rejeitado
-- [ ] Trocar a lista de domínios no `application.properties` muda o comportamento sem recompilar
+- [x] `joao@gmail.com` é rejeitado com 400 e mensagem amigável
+- [x] `1234567@ACADEMICO.IFMG.EDU.BR` é aceito (domínio real do aluno: `academico.ifmg.edu.br`)
+- [x] `fulano@ifmg.edu.br.invasor.com` é rejeitado
+- [x] Trocar a lista de domínios no `application.properties` muda o comportamento sem recompilar
 
 **Referências**
 - [Bean Validation — criando validações customizadas (Baeldung)](https://www.baeldung.com/spring-mvc-custom-validator)
@@ -790,18 +790,18 @@ Restringir o cadastro a domínios institucionais mantém a plataforma alinhada a
 A análise da CNH permite verificar os dados do motorista antes da publicação de caronas e exige armazenamento protegido por se tratar de documento sensível.
 
 **Passo a passo**
-- [ ] Adicionar em `PerfilMotorista`: `statusCnh` (enum `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, `arquivoCnh`, `validadeCnh`, `avaliadoPor`, `avaliadoEm` + migração
-- [ ] `POST /api/motoristas/me/cnh` com upload do documento (reaproveitar as validações de arquivo da `S7-09`)
-- [ ] Guardar o arquivo em diretório **não público** — a CNH é dado sensível e não pode ser acessível por URL adivinhável
-- [ ] Ao enviar (ou reenviar após rejeição), o status volta para `PENDENTE`
-- [ ] Regra de negócio: **só motorista com `statusCnh = APROVADA` pode publicar carona** — aplicar no serviço de criação de carona
-- [ ] `GET /api/motoristas/me/cnh` devolvendo o status e o motivo da rejeição
-- [ ] Testes: publicar carona com CNH pendente deve falhar com mensagem clara
+- [x] Adicionar em `PerfilMotorista`: `statusCnh` (enum `NAO_ENVIADA`, `PENDENTE`, `APROVADA`, `REJEITADA`), `motivoRejeicao`, chaves dos dois lados do arquivo, `validadeCnh`, `avaliadoPor`, `avaliadoEm` (`ddl-auto=update`, decisão vigente — sem Flyway)
+- [x] `POST /api/motorista/perfil` cadastra os dados e envia frente e verso em uma única requisição multipart; `POST /api/motoristas/me/cnh` reenvia os dois lados
+- [x] Guardar o arquivo em diretório **não público** — a CNH é dado sensível e não pode ser acessível por URL adivinhável
+- [x] O estado da API só passa para `PENDENTE` após salvar os dois arquivos; perfis legados sem ambos aparecem como `NAO_ENVIADA`
+- [x] Regra de negócio: **só motorista com `statusCnh = APROVADA` pode publicar carona** — aplicar no serviço de criação de carona
+- [x] `GET /api/motoristas/me/cnh` devolvendo o status e o motivo da rejeição
+- [x] Testes: publicar carona com CNH pendente deve falhar com mensagem clara
 
 **Critérios de aceite**
-- [ ] Motorista com CNH pendente recebe erro explicativo ao tentar publicar carona
-- [ ] O arquivo da CNH não é acessível sem autenticação de admin
-- [ ] Reenviar documento após rejeição volta o status para pendente e limpa o motivo anterior
+- [x] Motorista com CNH pendente recebe erro explicativo ao tentar publicar carona
+- [x] O arquivo da CNH não é acessível sem autenticação de admin (rota de download exclusiva de admin, S8-08)
+- [x] Reenviar documento após rejeição volta o status para pendente e limpa o motivo anterior
 
 **Referências**
 - [OWASP — File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
@@ -814,18 +814,18 @@ A análise da CNH permite verificar os dados do motorista antes da publicação 
 **Área:** backend · **Prioridade:** alta · **Estimativa:** M (6h) · **Dependências:** `S8-01`, `S8-07`
 
 **Passo a passo**
-- [ ] `POST /api/admin/cnh/{perfilMotoristaId}/aprovar` recebendo a data de validade conferida
-- [ ] `POST /api/admin/cnh/{perfilMotoristaId}/rejeitar` recebendo `{ "motivo": "..." }` (motivo obrigatório)
-- [ ] `GET /api/admin/cnh/{perfilMotoristaId}/arquivo` servindo o documento **apenas para admin**
-- [ ] Registrar quem avaliou e quando (auditoria — importante para o relatório do projeto)
-- [ ] Disparar e-mail ao motorista informando aprovação ou rejeição (reaproveitar o `EmailService` da `S7-01`)
-- [ ] Não permitir aprovar uma CNH com validade vencida
+- [x] `POST /api/admin/cnh/{perfilMotoristaId}/aprovar` recebendo a data de validade conferida
+- [x] `POST /api/admin/cnh/{perfilMotoristaId}/rejeitar` recebendo `{ "motivo": "..." }` (motivo obrigatório)
+- [x] `GET /api/admin/cnh/{perfilMotoristaId}/arquivo` servindo o documento **apenas para admin**
+- [x] Registrar quem avaliou e quando (auditoria — importante para o relatório do projeto)
+- [x] Disparar e-mail ao motorista informando aprovação ou rejeição (reaproveitar o `EmailService` da `S7-01`)
+- [x] Não permitir aprovar uma CNH com validade vencida
 
 **Critérios de aceite**
-- [ ] Aprovar libera imediatamente a publicação de caronas para aquele motorista
-- [ ] Rejeitar sem motivo retorna 400
-- [ ] O motorista recebe e-mail nos dois casos
-- [ ] O banco registra `avaliadoPor` e `avaliadoEm`
+- [x] Aprovar libera imediatamente a publicação de caronas para aquele motorista
+- [x] Rejeitar sem motivo retorna 400
+- [x] O motorista recebe e-mail nos dois casos
+- [x] O banco registra `avaliadoPor` e `avaliadoEm`
 
 **Referências**
 - [Spring — retornando arquivos (`ResponseEntity<Resource>`)](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html)

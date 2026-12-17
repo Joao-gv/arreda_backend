@@ -2,6 +2,14 @@
 
 Este documento registra regras de produto e escolhas técnicas que afetam autenticação, envio de e-mail e fotos de perfil. A referência dos endpoints HTTP continua sendo o Swagger UI, disponível em `/swagger-ui.html` quando a API está em execução.
 
+## Cancelamento de caronas confirmadas
+
+- O passageiro pode cancelar imediatamente a própria participação `CONFIRMADO` por `POST /api/caronas/{idCarona}/cancelar-participacao`, informando um `motivo` obrigatório de até 1000 caracteres. O cancelamento devolve a vaga e reabre uma carona `LOTADA` como `ATIVA`.
+- O motorista pode cancelar uma participação específica por `PUT /api/caronas/{idCarona}/participacoes/{idParticipacao}/cancelar`, também informando motivo obrigatório. O passageiro afetado recebe um e-mail com o motivo.
+- O motorista pode cancelar a carona inteira por `PUT /api/caronas/{idCarona}/cancelar`. Participações de passageiros pendentes ou confirmadas são canceladas e os passageiros afetados recebem um e-mail.
+- Quando o passageiro cancela, o motorista recebe um e-mail com o motivo informado. Os e-mails são preparados após o commit; falhas de envio não desfazem o cancelamento.
+- Apenas o dono da participação pode cancelá-la como passageiro, e apenas o motorista da carona pode cancelar participações de terceiros ou a carona inteira. As operações não são permitidas após a partida ou em caronas já encerradas.
+
 ## Confirmação de e-mail
 
 - Contas novas começam com `email_verificado = false`; o login só é permitido após a confirmação.
@@ -19,6 +27,25 @@ Este documento registra regras de produto e escolhas técnicas que afetam autent
 - O token `RESET_SENHA` expira após 30 minutos, só pode ser usado uma vez e invalida outros tokens de redefinição pendentes da conta.
 - A senha nova deve ter de 8 a 72 caracteres, com ao menos uma letra e um número. A aplicação armazena o hash BCrypt, nunca a senha em texto puro.
 - Depois da redefinição, todos os refresh tokens da conta são revogados.
+
+## CNH do motorista e moderação
+
+- O cadastro inicial do perfil de motorista e da CNH ocorre em uma requisição: `POST /api/motorista/perfil` recebe `multipart/form-data` com `cnh`, `validadeCnh`, `arquivoFrente` e `arquivoVerso`. Os dois arquivos são obrigatórios, JPEG ou PNG válidos, até 2 MB cada, e não são redimensionados.
+- O estado de API só fica `PENDENTE` depois que os dois lados foram validados e armazenados. Um perfil legado sem os dois arquivos é apresentado como `NAO_ENVIADA` e não entra na fila de moderação. Apenas CNHs completas podem ser aprovadas e liberar publicação de caronas.
+- Após rejeição, o motorista pode reenviar os dois lados em `POST /api/motoristas/me/cnh` (multipart `arquivoFrente` e `arquivoVerso`). O reenvio devolve o status para `PENDENTE`, limpa motivo/auditoria anteriores e substitui os arquivos antigos após o commit.
+- Os arquivos ficam em `arreda.storage.cnh-dir` (padrão `./uploads-cnh`), fora da pasta pública das fotos. **Não existe rota pública**: administradores acessam a frente por `GET /api/admin/cnh/{perfilMotoristaId}/arquivo/frente` e o verso por `.../arquivo/verso`.
+- No Compose, o diretório `/app/uploads-cnh` usa o volume nomeado `arreda_cnh`, separado do volume público de fotos.
+- Na inicialização do container, o entrypoint ajusta a propriedade dos diretórios montados para o usuário `arreda` antes de iniciar a JVM como não root; isso também corrige volumes nomeados já criados com proprietário root.
+- A moderação fica em `/api/admin/cnh/{perfilMotoristaId}/aprovar` (com a data de validade conferida; vencida é recusada) e `.../rejeitar` (motivo obrigatório). Aprovação limpa o motivo; ambos registram `avaliadoPor` e `avaliadoEm` e disparam e-mail ao motorista (aprovação ou rejeição com o motivo). Contas excluídas/anonimizadas não recebem e-mail.
+- O status e o motivo da rejeição ficam visíveis ao motorista em `GET /api/motoristas/me/cnh`.
+## E-mail institucional no cadastro
+
+- O cadastro (`POST /api/usuarios/register`) aceita apenas e-mails com domínio institucional. A lista de domínios vem da propriedade `arreda.dominios-permitidos` (padrão: `ifmg.edu.br,academico.ifmg.edu.br`) e pode ser alterada sem recompilar.
+- O e-mail do aluno é `RA@academico.ifmg.edu.br` (RA numérico) e o de servidor, `@ifmg.edu.br`. A validação verifica somente o domínio, não o formato do RA.
+- A comparação ignora maiúsculas e minúsculas: `Joao@ACADEMICO.IFMG.EDU.BR` é aceito e gravado em minúsculas.
+- O domínio completo precisa constar da lista; um subdomínio parecido (`fulano@ifmg.edu.br.invasor.com`) é rejeitado.
+- A regra vale somente no cadastro. Login, recuperação de senha e reenvio de confirmação aceitam qualquer e-mail, para não bloquear contas já existentes. Não há fluxo de convites no projeto.
+- A mensagem de erro lista os domínios configurados, por exemplo: "Use seu e-mail institucional do IFMG (@ifmg.edu.br ou @academico.ifmg.edu.br)".
 
 ## E-mail em desenvolvimento
 
@@ -43,13 +70,14 @@ Esse comando libera todas as contas afetadas; não o execute em um ambiente comp
 
 ## Fotos de perfil
 
+- O cadastro continua aceitando JSON em `POST /api/usuarios/register`; também aceita `multipart/form-data` com a parte JSON `usuario` e uma parte opcional `foto`. A foto é validada e armazenada dentro da transação do cadastro, antes do envio da confirmação de e-mail.
 - Upload e remoção usam o usuário autenticado: `POST /api/usuarios/me/foto` e `DELETE /api/usuarios/me/foto`. Um usuário não escolhe o ID de outra conta no corpo da requisição.
 - `GET /api/usuarios/{id}/foto` é público para que as fotos possam aparecer em perfis e cards.
 - O upload recebe a parte multipart `foto`, aceita imagens JPEG ou PNG de até 2 MB e verifica o conteúdo real do arquivo. A aplicação converte o resultado para JPEG com dimensão máxima de 512×512.
 - Cada arquivo recebe uma chave aleatória em `foto/{uuid}.jpg`. O PostgreSQL guarda a chave em `foto_key`; o conteúdo da imagem fica no sistema de arquivos.
 - No Compose, o diretório `/app/uploads` é montado no volume nomeado `arreda_uploads`. Na execução pela IDE, o padrão é `./uploads` na raiz do repositório. O caminho pode ser configurado com `ARREDA_UPLOAD_DIR`.
 - Trocar a foto atualiza a chave do usuário e tenta remover o arquivo anterior após o commit do banco; falhas na remoção são registradas no log da API. Remover a foto apaga a chave e o arquivo associado.
-- O endpoint de leitura retorna `404` quando o usuário não tem foto.
+- A rota pública de leitura envia `Cache-Control: no-store` para reduzir a retenção de fotos removidas no cache HTTP do navegador. Ela retorna `404` quando o usuário não tem foto; a limpeza imediata de caches antigos em outros navegadores não pode ser garantida pelo frontend.
 
 ## Documentação dos endpoints
 

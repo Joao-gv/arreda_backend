@@ -22,6 +22,7 @@ public class TokenService {
             return JWT.create()
                     .withIssuer("arreda_backend") // Quem gerou o token
                     .withSubject(usuario.getEmail()) // Identificação do usuário
+                    .withClaim("papel", usuario.getPapel().name())
                     .withExpiresAt(gerarDataExpiracao()) // Duração de 2 horas
                     .sign(algoritmo);
         } catch (JWTCreationException exception) {
